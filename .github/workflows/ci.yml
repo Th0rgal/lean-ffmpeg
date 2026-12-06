@@ -16,6 +16,7 @@ jobs:
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
+      TURBO_LEAN_NO_RAW_LAKE_FALLBACK: "1"
       LAKE_ARTIFACT_CACHE: "false"
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +44,7 @@ jobs:
       - name: Install clang and strace (no libav, no ffmpeg yet)
         run: sudo apt-get update && sudo apt-get install -y clang strace && sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
       - name: Install & cache turbo-lean
-        uses: Th0rgal/turbo-lean@18a073501cf11aa2a4c4e46ffb0288f6d4c41bb2
+        uses: Th0rgal/turbo-lean@2bd3ff35df4745a8ca9c644b08793199ab6280b2
         with:
           project-dir: "."
           command: cache-only
@@ -57,10 +58,6 @@ jobs:
           key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
-      - name: Remove elan lake so the build cannot fall back to it
-        run: |
-          rm -f "$HOME/.elan/bin/lake" "$HOME/.elan/toolchains/"*/bin/lake
-          ! command -v lake
       - name: Build
         run: python3 scripts/build_turbo.py
         env:
@@ -142,6 +139,7 @@ jobs:
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
       TURBO_LEAN_JOBS: "2"
+      TURBO_LEAN_NO_RAW_LAKE_FALLBACK: "1"
       LAKE_ARTIFACT_CACHE: "false"
     steps:
       - uses: actions/checkout@v4
@@ -176,7 +174,7 @@ jobs:
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Install & cache turbo-lean
-        uses: Th0rgal/turbo-lean@18a073501cf11aa2a4c4e46ffb0288f6d4c41bb2
+        uses: Th0rgal/turbo-lean@2bd3ff35df4745a8ca9c644b08793199ab6280b2
         with:
           project-dir: "."
           command: cache-only
@@ -191,10 +189,6 @@ jobs:
           key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
-      - name: Remove elan lake so the build cannot fall back to it
-        run: |
-          rm -f "$HOME/.elan/bin/lake" "$HOME/.elan/toolchains/"*/bin/lake
-          ! command -v lake
       - name: Build
         run: python3 scripts/build_turbo.py
         env:
