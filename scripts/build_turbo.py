@@ -349,12 +349,17 @@ def main():
         env.setdefault("TURBO_LEAN_MODULE_TIMEOUT_SECS", "900")
         env.setdefault("TURBO_LEAN_NO_DAEMON", "1")
         env["TURBO_LEAN_EMIT_C"] = "1"
-        if LEAN_SYS.is_dir():
-            build_lean_modules_direct([(LEAN_SYS, "lean-sys", "LeanSys.lean", "LeanSys")], prefix, jobs, env)
+        no_fallback = env.get("TURBO_LEAN_NO_RAW_LAKE_FALLBACK", "").strip().lower() in {"1", "true", "yes"}
         turbo = None if args.direct_lean else native_turbo_lean_bin()
+        if no_fallback and turbo is None:
+            raise RuntimeError("TURBO_LEAN_NO_RAW_LAKE_FALLBACK=1 requires a native turbo-lean binary for LeanAV")
         if turbo is not None:
+            if LEAN_SYS.is_dir():
+                run(["lake", "build", "LeanSys"], cwd=LEAN_SYS, env=env)
             run([turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c"], cwd=ROOT, env=env)
         else:
+            if LEAN_SYS.is_dir():
+                build_lean_modules_direct([(LEAN_SYS, "lean-sys", "LeanSys.lean", "LeanSys")], prefix, jobs, env)
             build_lean_modules_direct([(ROOT, "lean-ffmpeg", "LeanAV.lean", "LeanAV")], prefix, jobs, env)
     compile_modules(jobs)
     link_executable()

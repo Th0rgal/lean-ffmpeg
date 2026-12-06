@@ -4,14 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   linux:
-    runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-8vcpu-ubuntu-2604' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-8vcpu-ubuntu-2604' || 'ubuntu-24.04' }}
     env:
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
@@ -43,12 +42,6 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Install clang and strace (no libav, no ffmpeg yet)
         run: sudo apt-get update && sudo apt-get install -y clang strace && sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
-      - name: Install cached turbo-lean binary
-        uses: Th0rgal/turbo-lean@2bd3ff35df4745a8ca9c644b08793199ab6280b2
-        with:
-          project-dir: "."
-          command: cache-only
-          cache-key-prefix: turbo-lean-bootstrap
       - name: Restore turbo-lean CAS and lean-sys build cache
         id: cache-postbuild
         uses: actions/cache/restore@v4
@@ -56,9 +49,16 @@ jobs:
           path: |
             ~/.cache/turbo-lean
             ../lean-sys/.lake/build
-          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
+      - name: Install cached turbo-lean binary
+        uses: Th0rgal/turbo-lean@ce2ae60b3c767ee2ccb0782e3d927de68866393c
+        with:
+          project-dir: "."
+          command: cache-only
+          mode: ${{ steps.cache-trust.outputs.trusted_cache_write == 'true' && 'trusted' || 'untrusted' }}
+          cache-key-prefix: turbo-lean-bootstrap
       - name: Build
         run: python3 scripts/build_turbo.py
         env:
@@ -134,7 +134,7 @@ jobs:
           path: |
             ~/.cache/turbo-lean
             ../lean-sys/.lake/build
-          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
 
   macos:
     runs-on: macos-15
@@ -177,12 +177,6 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.35.0
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Install cached turbo-lean binary
-        uses: Th0rgal/turbo-lean@2bd3ff35df4745a8ca9c644b08793199ab6280b2
-        with:
-          project-dir: "."
-          command: cache-only
-          cache-key-prefix: turbo-lean-bootstrap-macos
       - name: Restore turbo-lean CAS and lean-sys build cache
         id: cache-postbuild
         uses: actions/cache/restore@v4
@@ -190,9 +184,16 @@ jobs:
           path: |
             ~/.cache/turbo-lean
             ../lean-sys/.lake/build
-          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
+      - name: Install cached turbo-lean binary
+        uses: Th0rgal/turbo-lean@ce2ae60b3c767ee2ccb0782e3d927de68866393c
+        with:
+          project-dir: "."
+          command: cache-only
+          mode: ${{ steps.cache-trust.outputs.trusted_cache_write == 'true' && 'trusted' || 'untrusted' }}
+          cache-key-prefix: turbo-lean-bootstrap-macos
       - name: Build
         run: python3 scripts/build_turbo.py
         env:
@@ -263,4 +264,4 @@ jobs:
           path: |
             ~/.cache/turbo-lean
             ../lean-sys/.lake/build
-          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
