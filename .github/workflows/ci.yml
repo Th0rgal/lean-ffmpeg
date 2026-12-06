@@ -12,6 +12,7 @@ jobs:
   linux:
     runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-8vcpu-ubuntu-2604' || 'ubuntu-24.04' }}
     env:
+      TURBO_LEAN_REF: 2ea659cc98a4b572597b0849a1e9f1e13472214b
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -52,13 +53,38 @@ jobs:
           key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
-      - name: Install cached turbo-lean binary
-        uses: Th0rgal/turbo-lean@ce2ae60b3c767ee2ccb0782e3d927de68866393c
+      - name: Restore cached turbo-lean CLI binary (read-only)
+        id: cache-turbo-bin
+        uses: actions/cache/restore@v4
         with:
-          project-dir: "."
-          command: cache-only
-          mode: ${{ steps.cache-trust.outputs.trusted_cache_write == 'true' && 'trusted' || 'untrusted' }}
-          cache-key-prefix: turbo-lean-bootstrap
+          path: ~/.cache/turbo-lean-action-bin
+          key: turbo-lean-bin-${{ runner.os }}-${{ runner.arch }}-${{ env.TURBO_LEAN_REF }}
+      - name: Install pinned turbo-lean CLI binary
+        run: |
+          set -euo pipefail
+          BIN_DIR="$HOME/.cache/turbo-lean-action-bin"
+          mkdir -p "$BIN_DIR"
+          if [ ! -x "$BIN_DIR/turbo-lean" ] || [ "$(cat "$BIN_DIR/.commit" 2>/dev/null || true)" != "$TURBO_LEAN_REF" ]; then
+            if ! command -v cargo >/dev/null 2>&1 || ! cargo --version | grep -Eq '1\.([89][0-9]|[1-9][0-9]{2})'; then
+              if command -v rustup >/dev/null 2>&1; then
+                rustup toolchain install stable --profile minimal
+                rustup default stable
+              else
+                curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+              fi
+              export PATH="$HOME/.cargo/bin:$PATH"
+            fi
+            SRC_DIR="${RUNNER_TEMP}/turbo-lean-src"
+            rm -rf "$SRC_DIR"
+            git init -q "$SRC_DIR"
+            git -C "$SRC_DIR" fetch --depth 1 https://github.com/Th0rgal/turbo-lean.git "$TURBO_LEAN_REF"
+            git -C "$SRC_DIR" checkout -q FETCH_HEAD
+            cargo build --release --manifest-path "$SRC_DIR/Cargo.toml"
+            cp "$SRC_DIR/target/release/turbo-lean" "$BIN_DIR/turbo-lean"
+            echo "$TURBO_LEAN_REF" > "$BIN_DIR/.commit"
+          fi
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          "$BIN_DIR/turbo-lean" --version
       - name: Build
         run: python3 scripts/build_turbo.py
         env:
@@ -127,6 +153,12 @@ jobs:
       - name: Prune turbo-lean CAS before cache save
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
         run: turbo-lean --json gc --max-reclaimable-bytes 2147483648 || true
+      - name: Save cached turbo-lean CLI binary (default-branch push only)
+        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-turbo-bin.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/turbo-lean-action-bin
+          key: turbo-lean-bin-${{ runner.os }}-${{ runner.arch }}-${{ env.TURBO_LEAN_REF }}
       - name: Save turbo-lean CAS and lean-sys build cache
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-postbuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
@@ -139,6 +171,7 @@ jobs:
   macos:
     runs-on: macos-15
     env:
+      TURBO_LEAN_REF: 2ea659cc98a4b572597b0849a1e9f1e13472214b
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -187,13 +220,38 @@ jobs:
           key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
-      - name: Install cached turbo-lean binary
-        uses: Th0rgal/turbo-lean@ce2ae60b3c767ee2ccb0782e3d927de68866393c
+      - name: Restore cached turbo-lean CLI binary (read-only)
+        id: cache-turbo-bin
+        uses: actions/cache/restore@v4
         with:
-          project-dir: "."
-          command: cache-only
-          mode: ${{ steps.cache-trust.outputs.trusted_cache_write == 'true' && 'trusted' || 'untrusted' }}
-          cache-key-prefix: turbo-lean-bootstrap-macos
+          path: ~/.cache/turbo-lean-action-bin
+          key: turbo-lean-bin-${{ runner.os }}-${{ runner.arch }}-${{ env.TURBO_LEAN_REF }}
+      - name: Install pinned turbo-lean CLI binary
+        run: |
+          set -euo pipefail
+          BIN_DIR="$HOME/.cache/turbo-lean-action-bin"
+          mkdir -p "$BIN_DIR"
+          if [ ! -x "$BIN_DIR/turbo-lean" ] || [ "$(cat "$BIN_DIR/.commit" 2>/dev/null || true)" != "$TURBO_LEAN_REF" ]; then
+            if ! command -v cargo >/dev/null 2>&1 || ! cargo --version | grep -Eq '1\.([89][0-9]|[1-9][0-9]{2})'; then
+              if command -v rustup >/dev/null 2>&1; then
+                rustup toolchain install stable --profile minimal
+                rustup default stable
+              else
+                curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+              fi
+              export PATH="$HOME/.cargo/bin:$PATH"
+            fi
+            SRC_DIR="${RUNNER_TEMP}/turbo-lean-src"
+            rm -rf "$SRC_DIR"
+            git init -q "$SRC_DIR"
+            git -C "$SRC_DIR" fetch --depth 1 https://github.com/Th0rgal/turbo-lean.git "$TURBO_LEAN_REF"
+            git -C "$SRC_DIR" checkout -q FETCH_HEAD
+            cargo build --release --manifest-path "$SRC_DIR/Cargo.toml"
+            cp "$SRC_DIR/target/release/turbo-lean" "$BIN_DIR/turbo-lean"
+            echo "$TURBO_LEAN_REF" > "$BIN_DIR/.commit"
+          fi
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          "$BIN_DIR/turbo-lean" --version
       - name: Build
         run: python3 scripts/build_turbo.py
         env:
@@ -257,6 +315,12 @@ jobs:
       - name: Prune turbo-lean CAS before cache save
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
         run: turbo-lean --json gc --max-reclaimable-bytes 2147483648 || true
+      - name: Save cached turbo-lean CLI binary (default-branch push only)
+        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-turbo-bin.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/turbo-lean-action-bin
+          key: turbo-lean-bin-${{ runner.os }}-${{ runner.arch }}-${{ env.TURBO_LEAN_REF }}
       - name: Save turbo-lean CAS and lean-sys build cache
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-postbuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4

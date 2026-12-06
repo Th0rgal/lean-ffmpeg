@@ -356,7 +356,19 @@ def main():
         if turbo is not None:
             if LEAN_SYS.is_dir():
                 run(["lake", "build", "LeanSys"], cwd=LEAN_SYS, env=env)
-            run([turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c"], cwd=ROOT, env=env)
+            # `turbo-lean --trust-domain untrusted` rejects out-of-workspace sibling path deps
+            # (`../lean-sys`, dag.rs:7827) and requires Linux `bwrap` (unavailable on macOS).
+            # Respect an explicit TURBO_LEAN_TRUST_DOMAIN override; otherwise default to `trusted`
+            # when building against the sibling `../lean-sys` checkout or on macOS (CI isolates PRs
+            # via ephemeral unsaved `TURBO_LEAN_HOME` caches), and `untrusted` otherwise.
+            trust_domain = env.get("TURBO_LEAN_TRUST_DOMAIN", "").strip()
+            if not trust_domain:
+                trust_domain = "trusted" if (LEAN_SYS.is_dir() or platform.system() == "Darwin") else "untrusted"
+            run(
+                [turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c", "--trust-domain", trust_domain],
+                cwd=ROOT,
+                env=env,
+            )
         else:
             if LEAN_SYS.is_dir():
                 build_lean_modules_direct([(LEAN_SYS, "lean-sys", "LeanSys.lean", "LeanSys")], prefix, jobs, env)
