@@ -29,7 +29,7 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           IS_FORK: ${{ github.event.repository.fork }}
         run: |
-          if [ "$IS_FORK" = "false" ] && { [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; } && [ "$REF" = "refs/heads/${DEFAULT_BRANCH}" ]; then
+          if [ "$IS_FORK" = "false" ] && [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/${DEFAULT_BRANCH}" ]; then
             echo "trusted_cache_write=true" >> "$GITHUB_OUTPUT"
           else
             echo "trusted_cache_write=false" >> "$GITHUB_OUTPUT"
@@ -43,11 +43,12 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Install clang and strace (no libav, no ffmpeg yet)
         run: sudo apt-get update && sudo apt-get install -y clang strace && sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
-      - name: Install & cache turbo-lean
+      - name: Install cached turbo-lean binary
         uses: Th0rgal/turbo-lean@2bd3ff35df4745a8ca9c644b08793199ab6280b2
         with:
           project-dir: "."
           command: cache-only
+          cache-key-prefix: turbo-lean-bootstrap
       - name: Restore turbo-lean CAS and lean-sys build cache
         id: cache-postbuild
         uses: actions/cache/restore@v4
@@ -123,6 +124,9 @@ jobs:
           test $? -ne 0
           .lake/build/bin/lffmpeg -i /dev/null -f null /tmp/rejected.mp4
           test $? -ne 0
+      - name: Prune turbo-lean CAS before cache save
+        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
+        run: turbo-lean --json gc --max-reclaimable-bytes 2147483648 || true
       - name: Save turbo-lean CAS and lean-sys build cache
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-postbuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
@@ -152,7 +156,7 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           IS_FORK: ${{ github.event.repository.fork }}
         run: |
-          if [ "$IS_FORK" = "false" ] && { [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; } && [ "$REF" = "refs/heads/${DEFAULT_BRANCH}" ]; then
+          if [ "$IS_FORK" = "false" ] && [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/${DEFAULT_BRANCH}" ]; then
             echo "trusted_cache_write=true" >> "$GITHUB_OUTPUT"
           else
             echo "trusted_cache_write=false" >> "$GITHUB_OUTPUT"
@@ -173,12 +177,12 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.35.0
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Install & cache turbo-lean
+      - name: Install cached turbo-lean binary
         uses: Th0rgal/turbo-lean@2bd3ff35df4745a8ca9c644b08793199ab6280b2
         with:
           project-dir: "."
           command: cache-only
-          cache-key-prefix: turbo-lean-cas-macos
+          cache-key-prefix: turbo-lean-bootstrap-macos
       - name: Restore turbo-lean CAS and lean-sys build cache
         id: cache-postbuild
         uses: actions/cache/restore@v4
@@ -249,6 +253,9 @@ jobs:
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           sys.exit(0 if result.wasSuccessful() and not result.skipped else 1)
           PY
+      - name: Prune turbo-lean CAS before cache save
+        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
+        run: turbo-lean --json gc --max-reclaimable-bytes 2147483648 || true
       - name: Save turbo-lean CAS and lean-sys build cache
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-postbuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4

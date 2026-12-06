@@ -353,7 +353,7 @@ def main():
             build_lean_modules_direct([(LEAN_SYS, "lean-sys", "LeanSys.lean", "LeanSys")], prefix, jobs, env)
         turbo = None if args.direct_lean else native_turbo_lean_bin()
         if turbo is not None:
-            run([turbo, "--json", "build", "LeanAV:c", "lffmpeg:c"], cwd=ROOT, env=env)
+            run([turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c"], cwd=ROOT, env=env)
         else:
             build_lean_modules_direct([(ROOT, "lean-ffmpeg", "LeanAV.lean", "LeanAV")], prefix, jobs, env)
     compile_modules(jobs)
