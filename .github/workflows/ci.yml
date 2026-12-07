@@ -209,7 +209,10 @@ jobs:
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
       TURBO_LEAN_AUDIT_TIMEOUT_SECS: "1800"
-      TURBO_LEAN_JOBS: "2"
+      # On 3-vCPU / 7 GB macos-15, JOBS=1 lets per_worker_lean_num_threads give the
+      # active Lean process all 3 cores (LEAN_NUM_THREADS=3) and full RAM instead of
+      # throttling two concurrent workers to LEAN_NUM_THREADS=1 under swap pressure.
+      TURBO_LEAN_JOBS: "1"
       TURBO_LEAN_NO_RAW_LAKE_FALLBACK: "1"
       LAKE_ARTIFACT_CACHE: "false"
     steps:
