@@ -349,12 +349,31 @@ def main():
         env.setdefault("TURBO_LEAN_MODULE_TIMEOUT_SECS", "900")
         env.setdefault("TURBO_LEAN_NO_DAEMON", "1")
         env["TURBO_LEAN_EMIT_C"] = "1"
-        if LEAN_SYS.is_dir():
-            build_lean_modules_direct([(LEAN_SYS, "lean-sys", "LeanSys.lean", "LeanSys")], prefix, jobs, env)
+        no_fallback = env.get("TURBO_LEAN_NO_RAW_LAKE_FALLBACK", "").strip().lower() in {"1", "true", "yes"}
         turbo = None if args.direct_lean else native_turbo_lean_bin()
+        if no_fallback and turbo is None:
+            raise RuntimeError("TURBO_LEAN_NO_RAW_LAKE_FALLBACK=1 requires a native turbo-lean binary for LeanAV")
         if turbo is not None:
-            run([turbo, "--json", "build", "LeanAV:c", "lffmpeg:c"], cwd=ROOT, env=env)
+            if LEAN_SYS.is_dir():
+                run(["lake", "build", "LeanSys"], cwd=LEAN_SYS, env=env)
+            # `turbo-lean --trust-domain untrusted` intentionally fails closed on out-of-workspace
+            # sibling path deps (`../lean-sys`, `dag.rs:7843`), external path-dep FFI allowlists
+            # (`host_effects.rs:327`), and non-Linux hosts without `bwrap` (macOS ephemeral VMs).
+            # Respect an explicit TURBO_LEAN_TRUST_DOMAIN override; otherwise default to `trusted`
+            # when building against the sibling `../lean-sys` checkout or on macOS (CI isolates PRs
+            # via ephemeral `$RUNNER_TEMP/turbo-lean-home` CAS copies, fork-PR ephemeral VMs, and
+            # read-only cache restores), and `untrusted` otherwise.
+            trust_domain = env.get("TURBO_LEAN_TRUST_DOMAIN", "").strip()
+            if not trust_domain:
+                trust_domain = "trusted" if (LEAN_SYS.is_dir() or platform.system() == "Darwin") else "untrusted"
+            run(
+                [turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c", "--trust-domain", trust_domain],
+                cwd=ROOT,
+                env=env,
+            )
         else:
+            if LEAN_SYS.is_dir():
+                build_lean_modules_direct([(LEAN_SYS, "lean-sys", "LeanSys.lean", "LeanSys")], prefix, jobs, env)
             build_lean_modules_direct([(ROOT, "lean-ffmpeg", "LeanAV.lean", "LeanAV")], prefix, jobs, env)
     compile_modules(jobs)
     link_executable()
