@@ -12,7 +12,7 @@ jobs:
   linux:
     runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-8vcpu-ubuntu-2604' || 'ubuntu-24.04' }}
     env:
-      TURBO_LEAN_REF: 931bd6bf203b2326ea7f75b16e6382fbc6991640
+      TURBO_LEAN_REF: 497e85696e254a48490f6da941fe72575d4fcbfe
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -171,7 +171,7 @@ jobs:
   macos:
     runs-on: macos-15
     env:
-      TURBO_LEAN_REF: 931bd6bf203b2326ea7f75b16e6382fbc6991640
+      TURBO_LEAN_REF: 497e85696e254a48490f6da941fe72575d4fcbfe
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
