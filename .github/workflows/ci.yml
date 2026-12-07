@@ -53,6 +53,26 @@ jobs:
           key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
+      - name: Configure isolated TURBO_LEAN_HOME (ephemeral on PRs)
+        shell: bash
+        env:
+          TRUSTED_CACHE_WRITE: ${{ steps.cache-trust.outputs.trusted_cache_write }}
+        run: |
+          set -euo pipefail
+          if [ "$TRUSTED_CACHE_WRITE" = "true" ]; then
+            mkdir -p "$HOME/.cache/turbo-lean"
+            echo "TURBO_LEAN_HOME=$HOME/.cache/turbo-lean" >> "$GITHUB_ENV"
+          else
+            # PR / non-default runs never mutate ~/.cache/turbo-lean on persistent runners:
+            # copy any read-only restored CAS into an ephemeral RUNNER_TEMP directory.
+            EPHEMERAL_HOME="${RUNNER_TEMP}/turbo-lean-home"
+            rm -rf "$EPHEMERAL_HOME"
+            mkdir -p "$EPHEMERAL_HOME"
+            if [ -d "$HOME/.cache/turbo-lean" ]; then
+              cp -Rp "$HOME/.cache/turbo-lean/." "$EPHEMERAL_HOME/"
+            fi
+            echo "TURBO_LEAN_HOME=$EPHEMERAL_HOME" >> "$GITHUB_ENV"
+          fi
       - name: Restore cached turbo-lean CLI binary (read-only)
         id: cache-turbo-bin
         uses: actions/cache/restore@v4
@@ -90,6 +110,14 @@ jobs:
         env:
           LEAN_PATH: .lake/build/lib/lean:../lean-sys/.lake/build/lib/lean
           TURBO_LEAN_EMIT_C: "1"
+          # `lean-ffmpeg` depends on out-of-workspace sibling `../lean-sys` (`type: path`) with
+          # allowlisted FFI, which `turbo-lean --trust-domain untrusted` intentionally rejects
+          # fail-closed (`dag.rs:7843` build path gate, `host_effects.rs:327` FFI allowlist, and
+          # `host_effects.rs:992` bwrap workspace confinement). PR isolation is enforced via:
+          # (1) fork PRs routed strictly to ephemeral GitHub-hosted `ubuntu-24.04` VMs,
+          # (2) ephemeral `$RUNNER_TEMP/turbo-lean-home` CAS on all non-default runs, and
+          # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
+          TURBO_LEAN_TRUST_DOMAIN: trusted
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'
@@ -220,6 +248,26 @@ jobs:
           key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
+      - name: Configure isolated TURBO_LEAN_HOME (ephemeral on PRs)
+        shell: bash
+        env:
+          TRUSTED_CACHE_WRITE: ${{ steps.cache-trust.outputs.trusted_cache_write }}
+        run: |
+          set -euo pipefail
+          if [ "$TRUSTED_CACHE_WRITE" = "true" ]; then
+            mkdir -p "$HOME/.cache/turbo-lean"
+            echo "TURBO_LEAN_HOME=$HOME/.cache/turbo-lean" >> "$GITHUB_ENV"
+          else
+            # PR / non-default runs never mutate ~/.cache/turbo-lean on persistent runners:
+            # copy any read-only restored CAS into an ephemeral RUNNER_TEMP directory.
+            EPHEMERAL_HOME="${RUNNER_TEMP}/turbo-lean-home"
+            rm -rf "$EPHEMERAL_HOME"
+            mkdir -p "$EPHEMERAL_HOME"
+            if [ -d "$HOME/.cache/turbo-lean" ]; then
+              cp -Rp "$HOME/.cache/turbo-lean/." "$EPHEMERAL_HOME/"
+            fi
+            echo "TURBO_LEAN_HOME=$EPHEMERAL_HOME" >> "$GITHUB_ENV"
+          fi
       - name: Restore cached turbo-lean CLI binary (read-only)
         id: cache-turbo-bin
         uses: actions/cache/restore@v4
@@ -257,6 +305,14 @@ jobs:
         env:
           LEAN_PATH: .lake/build/lib/lean:../lean-sys/.lake/build/lib/lean
           TURBO_LEAN_EMIT_C: "1"
+          # `lean-ffmpeg` depends on out-of-workspace sibling `../lean-sys` (`type: path`) with
+          # allowlisted FFI, which `turbo-lean --trust-domain untrusted` intentionally rejects
+          # fail-closed (`dag.rs:7843`, `host_effects.rs:327`), and GitHub-hosted `macos-15` VMs
+          # lack Linux `bwrap` user namespaces. PR isolation is enforced via:
+          # (1) ephemeral GitHub-hosted `macos-15` VMs per run,
+          # (2) ephemeral `$RUNNER_TEMP/turbo-lean-home` CAS on all non-default runs, and
+          # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
+          TURBO_LEAN_TRUST_DOMAIN: trusted
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'

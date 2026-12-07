@@ -356,11 +356,13 @@ def main():
         if turbo is not None:
             if LEAN_SYS.is_dir():
                 run(["lake", "build", "LeanSys"], cwd=LEAN_SYS, env=env)
-            # `turbo-lean --trust-domain untrusted` rejects out-of-workspace sibling path deps
-            # (`../lean-sys`, dag.rs:7827) and requires Linux `bwrap` (unavailable on macOS).
+            # `turbo-lean --trust-domain untrusted` intentionally fails closed on out-of-workspace
+            # sibling path deps (`../lean-sys`, `dag.rs:7843`), external path-dep FFI allowlists
+            # (`host_effects.rs:327`), and non-Linux hosts without `bwrap` (macOS ephemeral VMs).
             # Respect an explicit TURBO_LEAN_TRUST_DOMAIN override; otherwise default to `trusted`
             # when building against the sibling `../lean-sys` checkout or on macOS (CI isolates PRs
-            # via ephemeral unsaved `TURBO_LEAN_HOME` caches), and `untrusted` otherwise.
+            # via ephemeral `$RUNNER_TEMP/turbo-lean-home` CAS copies, fork-PR ephemeral VMs, and
+            # read-only cache restores), and `untrusted` otherwise.
             trust_domain = env.get("TURBO_LEAN_TRUST_DOMAIN", "").strip()
             if not trust_domain:
                 trust_domain = "trusted" if (LEAN_SYS.is_dir() or platform.system() == "Darwin") else "untrusted"
