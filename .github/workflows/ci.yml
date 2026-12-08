@@ -16,7 +16,7 @@ jobs:
   linux:
     runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-8vcpu-ubuntu-2604' || 'ubuntu-24.04' }}
     env:
-      TURBO_LEAN_REF: 191a0dd28f05175d28f0a02014e0f24b3e8cf130
+      TURBO_LEAN_REF: 4d0c16cdc6c4aeba2f2ff5e4a24361e68cefd07a
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -110,6 +110,19 @@ jobs:
           fi
           echo "$BIN_DIR" >> "$GITHUB_PATH"
           "$BIN_DIR/turbo-lean" --version
+      - name: Pull rolling turbo-lean-cache Pre-Release (read-only)
+        shell: bash
+        env:
+          TRUSTED_CACHE_WRITE: ${{ steps.cache-trust.outputs.trusted_cache_write }}
+        run: |
+          set -euo pipefail
+          TRUST_DOMAIN="untrusted"
+          if [ "$TRUSTED_CACHE_WRITE" = "true" ]; then
+            TRUST_DOMAIN="trusted"
+          fi
+          turbo-lean --no-daemon --no-telemetry --json cache pull --project-dir . --repo Th0rgal/lean-ffmpeg --tag turbo-lean-cache --trust-domain "$TRUST_DOMAIN" \
+            || echo "::warning::turbo-lean cache pull skipped (no published cache pack yet or offline)"
+          echo "TURBO_LEAN_NO_AUTO_PULL=1" >> "$GITHUB_ENV"
       - name: Build
         run: python3 scripts/build_turbo.py
         env:
@@ -186,6 +199,25 @@ jobs:
       - name: Prune turbo-lean CAS before cache save
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
         run: turbo-lean --json gc --max-reclaimable-bytes 2147483648 || true
+      - name: Export & stage portable .tlpack CAS bundle for publish-cache (default-branch push only)
+        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE_DIR="${RUNNER_TEMP}/lean-ffmpeg-cas-stage"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR"
+          turbo-lean --no-daemon --no-telemetry --json export -o "$STAGE_DIR/cache.tlpack"
+          cp "$(command -v turbo-lean)" "$STAGE_DIR/turbo-lean"
+          (cd "$STAGE_DIR" && sha256sum cache.tlpack turbo-lean > sha256sums.txt)
+      - name: Upload SHA-256-staged CAS bundle (default-branch push only)
+        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lean-ffmpeg-cas-pack
+          path: ${{ runner.temp }}/lean-ffmpeg-cas-stage/
+          if-no-files-found: error
+          retention-days: 1
       - name: Save cached turbo-lean CLI binary (default-branch push only)
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-turbo-bin.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
@@ -204,7 +236,7 @@ jobs:
   macos:
     runs-on: macos-15
     env:
-      TURBO_LEAN_REF: 191a0dd28f05175d28f0a02014e0f24b3e8cf130
+      TURBO_LEAN_REF: 4d0c16cdc6c4aeba2f2ff5e4a24361e68cefd07a
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -309,6 +341,19 @@ jobs:
           fi
           echo "$BIN_DIR" >> "$GITHUB_PATH"
           "$BIN_DIR/turbo-lean" --version
+      - name: Pull rolling turbo-lean-cache Pre-Release (read-only)
+        shell: bash
+        env:
+          TRUSTED_CACHE_WRITE: ${{ steps.cache-trust.outputs.trusted_cache_write }}
+        run: |
+          set -euo pipefail
+          TRUST_DOMAIN="untrusted"
+          if [ "$TRUSTED_CACHE_WRITE" = "true" ]; then
+            TRUST_DOMAIN="trusted"
+          fi
+          turbo-lean --no-daemon --no-telemetry --json cache pull --project-dir . --repo Th0rgal/lean-ffmpeg --tag turbo-lean-cache --trust-domain "$TRUST_DOMAIN" \
+            || echo "::warning::turbo-lean cache pull skipped (no published cache pack yet or offline)"
+          echo "TURBO_LEAN_NO_AUTO_PULL=1" >> "$GITHUB_ENV"
       - name: Build
         run: python3 scripts/build_turbo.py
         env:
@@ -394,3 +439,38 @@ jobs:
             ~/.cache/turbo-lean
             ../lean-sys/.lake/build
           key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+
+  publish-cache:
+    name: Push Rolling turbo-lean-cache Pre-Release (main push only)
+    needs: [linux]
+    if: github.repository == 'Th0rgal/lean-ffmpeg' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download SHA-256-verified CAS bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: lean-ffmpeg-cas-pack
+          path: ${{ runner.temp }}/lean-ffmpeg-cas-stage
+      - name: Verify SHA-256, import CAS & push rolling turbo-lean-cache Pre-Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TURBO_LEAN_NO_DAEMON: "1"
+          TURBO_LEAN_TELEMETRY: "off"
+        run: |
+          set -euo pipefail
+          STAGE_DIR="${RUNNER_TEMP}/lean-ffmpeg-cas-stage"
+          (cd "$STAGE_DIR" && sha256sum -c sha256sums.txt)
+          chmod +x "$STAGE_DIR/turbo-lean"
+          export TURBO_LEAN_HOME="${RUNNER_TEMP}/turbo-lean-home"
+          rm -rf "$TURBO_LEAN_HOME"
+          mkdir -p "$TURBO_LEAN_HOME"
+          "$STAGE_DIR/turbo-lean" --json import "$STAGE_DIR/cache.tlpack" --allow-unattested-trusted
+          "$STAGE_DIR/turbo-lean" --json cache push --project-dir . --repo Th0rgal/lean-ffmpeg --tag turbo-lean-cache --keep 5
