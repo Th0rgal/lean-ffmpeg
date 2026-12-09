@@ -1,6 +1,6 @@
 # lean-ffmpeg (`LeanAV`)
 
-`lffmpeg` is a Lean 4 `v4.35.0` command-line tool with an `ffmpeg`-compatible interface. It builds and runs as a standalone binary: codec, container, and filter work that it accepts is done in-process. It does not bundle `ffmpeg` and it does not spawn one.
+`lffmpeg` is a Lean 4 `v4.36.0` command-line tool with an `ffmpeg`-compatible interface. It builds and runs as a standalone binary: codec, container, and filter work that it accepts is done in-process. It does not bundle `ffmpeg` and it does not spawn one.
 
 ## Native, in-process
 
@@ -35,7 +35,7 @@ Published timings are historical and are not a speed claim for this commit. On a
 
 ## Build
 
-Requires Lean `v4.35.0`, a sibling checkout of [`lean-sys`](https://github.com/Th0rgal/lean-sys) at `077775ba387f1eeb2976cb8763b4633b8d5ce313`, and `clang`. A system `ffmpeg` is used only as an external oracle for `tests/differential`.
+Requires Lean `v4.36.0`, a sibling checkout of [`lean-sys`](https://github.com/Th0rgal/lean-sys) at `077775ba387f1eeb2976cb8763b4633b8d5ce313`, and `clang`. A system `ffmpeg` is used only as an external oracle for `tests/differential`.
 
 ```bash
 # Optional: pre-warm local CAS from rolling release cache if available
