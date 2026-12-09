@@ -154,7 +154,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ffmpeg-modules"
           "$CACHE_CLIENT" --no-daemon --json cache scope --repo Th0rgal/lean-ffmpeg --project-dir . \
             --out "$RUNNER_TEMP/ffmpeg-modules/scope.json" --pack-out "$RUNNER_TEMP/ffmpeg-modules/lean-ffmpeg.tlpack"
-          jq -e --arg tree "$(git rev-parse 'HEAD^{tree}')" '.tree == $tree and (.actions | length > 0)' "$RUNNER_TEMP/ffmpeg-modules/scope.json"
+          python3 scripts/merge_cache_variants.py verify "$RUNNER_TEMP/ffmpeg-modules" "$GITHUB_REPOSITORY"
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'
@@ -484,7 +484,7 @@ jobs:
             variant="$stage/lean-ffmpeg-modules-$platform"
             (cd "$variant" && sha256sum -c SHA256SUMS)
           done
-          python3 scripts/merge_cache_variants.py "$stage" "$GITHUB_REPOSITORY"
+          python3 scripts/merge_cache_variants.py merge "$stage" "$GITHUB_REPOSITORY"
           for platform in Linux-X64 macOS-ARM64; do
             "$CACHE_CLIENT" --no-daemon import "$stage/lean-ffmpeg-modules-$platform/lean-ffmpeg.tlpack" --allow-unattested-trusted
           done
