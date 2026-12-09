@@ -1,6 +1,8 @@
 # Verification appendix
 
-Measured on `campaign/p1-0-unified-pipeline-20261106` under Lean `v4.35.0` and `turbo-lean@dc1656dc948f1d7bfc25d165575ae3819a2e8b97` (`audit-spec` v2.1).
+Measured on `campaign/p1-0-unified-pipeline-20261106`; the kernel check below (23247 declarations) was measured under Lean `v4.36.0` and `turbo-lean@dc1656dc948f1d7bfc25d165575ae3819a2e8b97` (`audit-spec` v2.1).
+
+The pre-bump measurement on the same campaign under Lean `v4.35.0` was 23,201 declarations.
 
 ## Kernel check
 

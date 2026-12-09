@@ -64,5 +64,5 @@ claims that every case ran on the current CI runner.
 The MPEG options audit on 2026-10-27 under Lean v4.35.0 counted 8,897 declarations
 with zero sorryAx/custom axioms; all 264 specifications remained tight.
 The M3-D post-deletion measurement counted 22,820 declarations and 807/807 tight specs;
-the current P1.0 unified-pipeline measurement is 23,201 declarations and 812/812 tight specs
+the current P1.0 unified-pipeline measurement under Lean v4.36.0 is 23,247 declarations and 812/812 tight specs
 (see `docs/VERIFICATION_APPENDIX.md`).
