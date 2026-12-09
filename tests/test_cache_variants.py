@@ -30,6 +30,8 @@ class CacheVariantTests(unittest.TestCase):
     def test_platform_union_contains_both_compiler_keys(self):
         self.variant('Linux-X64', '1' * 64)
         self.variant('macOS-ARM64', '2' * 64)
+        pack = self.stage / 'lean-ffmpeg-modules-macOS-ARM64/lean-ffmpeg.tlpack'
+        pack.write_bytes(subprocess.check_output(['zstd', '-q', '-c', '--', str(pack)]))
         merge(self.stage, self.identity['repo'])
         self.assertEqual(json.loads((self.stage / 'scope.json').read_text())['actions'], ['1' * 64, '2' * 64])
 

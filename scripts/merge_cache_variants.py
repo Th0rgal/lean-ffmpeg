@@ -8,14 +8,32 @@ import subprocess
 import sys
 
 
+def read_header(stream):
+    if stream.read(8) not in (b'TLPK\0\0\0\2', b'TLPK\0\0\0\3'):
+        raise ValueError('Unexpected portable pack signature')
+    (size,) = struct.unpack('<Q', stream.read(8))
+    if size > 256 * 1024**2:
+        raise ValueError('Portable pack header is too large')
+    raw = stream.read(size)
+    if len(raw) != size:
+        raise ValueError('Truncated portable pack header')
+    return json.loads(raw)
+
+
 def pack_actions(path):
-    with path.open('rb') as stream:
-        if stream.read(8) not in (b'TLPK\0\0\0\2', b'TLPK\0\0\0\3'):
-            raise ValueError(f'Unexpected pack format in {path}')
-        (size,) = struct.unpack('<Q', stream.read(8))
-        if size > 256 * 1024**2 or size + 16 > path.stat().st_size:
-            raise ValueError(f'Invalid pack header size in {path}')
-        header = json.loads(stream.read(size))
+    with path.open('rb') as raw:
+        compressed = raw.read(4) == bytes.fromhex('28b52ffd')
+        raw.seek(0)
+        if compressed:
+            # Read the header only. The cache client verifies the entire pack on import.
+            with subprocess.Popen(['zstd', '-qdc', '--', str(path)], stdout=subprocess.PIPE) as decoder:
+                try:
+                    header = read_header(decoder.stdout)
+                finally:
+                    decoder.stdout.close()
+                    decoder.terminate()
+        else:
+            header = read_header(raw)
     keys = set()
     for action in header['actions']:
         key = action['action_key']
