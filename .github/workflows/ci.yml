@@ -17,7 +17,7 @@ jobs:
   linux:
     runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-8vcpu-ubuntu-2604' || 'ubuntu-24.04' }}
     env:
-      TURBO_LEAN_REF: 191a0dd28f05175d28f0a02014e0f24b3e8cf130
+      TURBO_LEAN_REF: c27459ccc875273542feb96b9dca65f2030a327e
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -133,7 +133,6 @@ jobs:
             grep -E '"modules_cached": [1-9][0-9]*,' "$RUNNER_TEMP/ffmpeg-build.log"
           fi
         env:
-          TURBO_LEAN_EXE: ${{ steps.cache-client.outputs.binary }}
           LEAN_PATH: .lake/build/lib/lean:../lean-sys/.lake/build/lib/lean
           TURBO_LEAN_EMIT_C: "1"
           # `lean-ffmpeg` depends on out-of-workspace sibling `../lean-sys` (`type: path`) with
@@ -149,10 +148,10 @@ jobs:
         env:
           TURBO_LEAN_EMIT_C: "1"
           LEAN_PATH: ${{ github.workspace }}/.lake/build/lib/lean:${{ github.workspace }}/../lean-sys/.lake/build/lib/lean
-          CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
         run: |
           mkdir -p "$RUNNER_TEMP/ffmpeg-modules"
-          "$CACHE_CLIENT" --no-daemon --json cache scope --repo Th0rgal/lean-ffmpeg --project-dir . \
+          # Same binary as the build (pinned TURBO_LEAN_REF), so the scope lists the build's keys.
+          turbo-lean --no-daemon --json cache scope --repo Th0rgal/lean-ffmpeg --project-dir . \
             --out "$RUNNER_TEMP/ffmpeg-modules/scope.json" --pack-out "$RUNNER_TEMP/ffmpeg-modules/lean-ffmpeg.tlpack"
           python3 scripts/merge_cache_variants.py verify "$RUNNER_TEMP/ffmpeg-modules" "$GITHUB_REPOSITORY"
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
@@ -256,7 +255,7 @@ jobs:
   macos:
     runs-on: macos-15
     env:
-      TURBO_LEAN_REF: 191a0dd28f05175d28f0a02014e0f24b3e8cf130
+      TURBO_LEAN_REF: c27459ccc875273542feb96b9dca65f2030a327e
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -360,7 +359,6 @@ jobs:
         shell: bash
         run: *build-and-measure
         env:
-          TURBO_LEAN_EXE: ${{ steps.cache-client.outputs.binary }}
           LEAN_PATH: .lake/build/lib/lean:../lean-sys/.lake/build/lib/lean
           TURBO_LEAN_EMIT_C: "1"
           # `lean-ffmpeg` depends on out-of-workspace sibling `../lean-sys` (`type: path`) with
