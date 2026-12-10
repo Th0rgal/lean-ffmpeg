@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -52,6 +53,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang strace && sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
       - name: Restore turbo-lean CAS and lean-sys build cache
         id: cache-postbuild
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -62,8 +64,12 @@ jobs:
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
       - name: Select this checkout's portable cache
         run: |
-          mkdir -p "$RUNNER_TEMP/lean-ffmpeg-cas"
-          echo "TURBO_LEAN_HOME=$RUNNER_TEMP/lean-ffmpeg-cas" >> "$GITHUB_ENV"
+          cache="$RUNNER_TEMP/lean-ffmpeg-cas"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            cache=$(mktemp -d "$RUNNER_TEMP/ffmpeg-empty-XXXXXX")
+          fi
+          mkdir -p "$cache"
+          echo "TURBO_LEAN_HOME=$cache" >> "$GITHUB_ENV"
       - name: Restore cached turbo-lean CLI binary (read-only)
         id: cache-turbo-bin
         uses: actions/cache/restore@v4
@@ -99,16 +105,33 @@ jobs:
       - name: Install the CAS transport
         id: cache-client
         uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
-      - name: Restore portable modules from lean.ci
-        continue-on-error: true
+      - &restore-public
+        name: Restore portable modules from lean.ci
+        continue-on-error: ${{ github.event_name != 'workflow_dispatch' }}
         timeout-minutes: 8
         env:
           CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
+        shell: bash
         run: |
+          set -o pipefail
+          project=.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            project="$GITHUB_WORKSPACE/../ffmpeg-public-reader"
+            git worktree add --quiet --detach "$project" HEAD
+          fi
           env -u LEANCI_CACHE_PROXY_URL "$CACHE_CLIENT" --no-daemon --json cache pull --repo Th0rgal/lean-ffmpeg --tag turbo-lean-cache \
-            --project-dir . --branch main --url https://cas.lean.ci --trust-domain trusted
+            --project-dir "$project" --branch main --url https://cas.lean.ci --trust-domain trusted | tee "$RUNNER_TEMP/ffmpeg-pull.json"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            jq -e --arg tree "$(git rev-parse 'HEAD^{tree}')" '.tree == $tree and .cas.downloaded_blobs > 0' "$RUNNER_TEMP/ffmpeg-pull.json"
+          fi
       - name: Build
-        run: python3 scripts/build_turbo.py
+        shell: bash
+        run: &build-and-measure |
+          set -o pipefail
+          python3 scripts/build_turbo.py | tee "$RUNNER_TEMP/ffmpeg-build.log"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            grep -E '"modules_cached": [1-9][0-9]*,' "$RUNNER_TEMP/ffmpeg-build.log"
+          fi
         env:
           TURBO_LEAN_EXE: ${{ steps.cache-client.outputs.binary }}
           LEAN_PATH: .lake/build/lib/lean:../lean-sys/.lake/build/lib/lean
@@ -121,7 +144,8 @@ jobs:
           # (2) ephemeral `$RUNNER_TEMP/lean-ffmpeg-cas` CAS on all non-default runs, and
           # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
           TURBO_LEAN_TRUST_DOMAIN: trusted
-      - name: Record the reachable portable cache actions after the Linux build
+      - &record-scope
+        name: Record this compiler platform’s portable cache actions
         env:
           TURBO_LEAN_EMIT_C: "1"
           LEAN_PATH: ${{ github.workspace }}/.lake/build/lib/lean:${{ github.workspace }}/../lean-sys/.lake/build/lib/lean
@@ -130,7 +154,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ffmpeg-modules"
           "$CACHE_CLIENT" --no-daemon --json cache scope --repo Th0rgal/lean-ffmpeg --project-dir . \
             --out "$RUNNER_TEMP/ffmpeg-modules/scope.json" --pack-out "$RUNNER_TEMP/ffmpeg-modules/lean-ffmpeg.tlpack"
-          jq -e --arg tree "$(git rev-parse 'HEAD^{tree}')" '.tree == $tree and (.actions | length > 0)' "$RUNNER_TEMP/ffmpeg-modules/scope.json"
+          python3 scripts/merge_cache_variants.py verify "$RUNNER_TEMP/ffmpeg-modules" "$GITHUB_REPOSITORY"
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'
@@ -195,16 +219,18 @@ jobs:
           test $? -ne 0
           .lake/build/bin/lffmpeg -i /dev/null -f null /tmp/rejected.mp4
           test $? -ne 0
-      - name: Checksum verified portable modules
+      - &checksum-variant
+        name: Checksum verified portable modules
         if: success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && github.repository == 'Th0rgal/lean-ffmpeg'
         run: |
           stage="$RUNNER_TEMP/ffmpeg-modules"
-          (cd "$stage" && sha256sum lean-ffmpeg.tlpack scope.json > SHA256SUMS)
-      - name: Stage portable modules for the main publisher
+          (cd "$stage" && shasum -a 256 lean-ffmpeg.tlpack scope.json > SHA256SUMS)
+      - &upload-variant
+        name: Stage portable modules for the main publisher
         if: success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && github.repository == 'Th0rgal/lean-ffmpeg'
         uses: actions/upload-artifact@v4
         with:
-          name: lean-ffmpeg-portable-modules
+          name: lean-ffmpeg-modules-${{ runner.os }}-${{ runner.arch }}
           path: ${{ runner.temp }}/ffmpeg-modules
           if-no-files-found: error
           retention-days: 1
@@ -277,6 +303,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Restore turbo-lean CAS and lean-sys build cache
         id: cache-postbuild
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -287,8 +314,12 @@ jobs:
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
       - name: Select this checkout's portable cache
         run: |
-          mkdir -p "$RUNNER_TEMP/lean-ffmpeg-cas"
-          echo "TURBO_LEAN_HOME=$RUNNER_TEMP/lean-ffmpeg-cas" >> "$GITHUB_ENV"
+          cache="$RUNNER_TEMP/lean-ffmpeg-cas"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            cache=$(mktemp -d "$RUNNER_TEMP/ffmpeg-empty-XXXXXX")
+          fi
+          mkdir -p "$cache"
+          echo "TURBO_LEAN_HOME=$cache" >> "$GITHUB_ENV"
       - name: Restore cached turbo-lean CLI binary (read-only)
         id: cache-turbo-bin
         uses: actions/cache/restore@v4
@@ -324,16 +355,10 @@ jobs:
       - name: Install the CAS transport
         id: cache-client
         uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
-      - name: Restore portable modules from lean.ci
-        continue-on-error: true
-        timeout-minutes: 8
-        env:
-          CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
-        run: |
-          env -u LEANCI_CACHE_PROXY_URL "$CACHE_CLIENT" --no-daemon --json cache pull --repo Th0rgal/lean-ffmpeg --tag turbo-lean-cache \
-            --project-dir . --branch main --url https://cas.lean.ci --trust-domain trusted
+      - *restore-public
       - name: Build
-        run: python3 scripts/build_turbo.py
+        shell: bash
+        run: *build-and-measure
         env:
           TURBO_LEAN_EXE: ${{ steps.cache-client.outputs.binary }}
           LEAN_PATH: .lake/build/lib/lean:../lean-sys/.lake/build/lib/lean
@@ -346,6 +371,7 @@ jobs:
           # (2) ephemeral `$RUNNER_TEMP/lean-ffmpeg-cas` CAS on all non-default runs, and
           # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
           TURBO_LEAN_TRUST_DOMAIN: trusted
+      - *record-scope
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'
@@ -401,6 +427,8 @@ jobs:
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           sys.exit(0 if result.wasSuccessful() and not result.skipped else 1)
           PY
+      - *checksum-variant
+      - *upload-variant
       - name: Prune turbo-lean CAS before cache save
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
         run: turbo-lean --json gc --max-reclaimable-bytes 2147483648 || true
@@ -438,7 +466,7 @@ jobs:
         uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
       - uses: actions/download-artifact@v4
         with:
-          name: lean-ffmpeg-portable-modules
+          pattern: lean-ffmpeg-modules-*
           path: ${{ runner.temp }}/portable-modules
       - name: Publish and verify the tested tree from an empty store
         env:
@@ -447,15 +475,22 @@ jobs:
           set -euo pipefail
           export TURBO_LEAN_HOME
           TURBO_LEAN_HOME=$(mktemp -d "$RUNNER_TEMP/ffmpeg-publish-XXXXXX")
-          (cd "$RUNNER_TEMP/portable-modules" && sha256sum -c SHA256SUMS)
           if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
             echo "A newer main commit will publish the module index"
             exit 0
           fi
-          "$CACHE_CLIENT" --no-daemon import "$RUNNER_TEMP/portable-modules/lean-ffmpeg.tlpack" --allow-unattested-trusted
+          stage="$RUNNER_TEMP/portable-modules"
+          for platform in Linux-X64 macOS-ARM64; do
+            variant="$stage/lean-ffmpeg-modules-$platform"
+            (cd "$variant" && sha256sum -c SHA256SUMS)
+          done
+          python3 scripts/merge_cache_variants.py merge "$stage" "$GITHUB_REPOSITORY"
+          for platform in Linux-X64 macOS-ARM64; do
+            "$CACHE_CLIENT" --no-daemon import "$stage/lean-ffmpeg-modules-$platform/lean-ffmpeg.tlpack" --allow-unattested-trusted
+          done
           args=(--repo Th0rgal/lean-ffmpeg --project-dir . --branch main --url https://cas.lean.ci)
           "$CACHE_CLIENT" --no-daemon --json cache push "${args[@]}" --scope "$RUNNER_TEMP/portable-modules/scope.json" | tee "$RUNNER_TEMP/publish.json"
-          jq -e '.transport == "cas" and .cas.blobs > 0' "$RUNNER_TEMP/publish.json"
+          jq -e --argjson count "$(jq '.actions | length' "$stage/scope.json")" '.transport == "cas" and .cas.modules == $count and .cas.blobs > 0' "$RUNNER_TEMP/publish.json"
           TURBO_LEAN_HOME=$(mktemp -d "$RUNNER_TEMP/ffmpeg-readback-XXXXXX")
           env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
             "$CACHE_CLIENT" --no-daemon --json cache pull "${args[@]}" --trust-domain untrusted | tee "$RUNNER_TEMP/readback.json"
