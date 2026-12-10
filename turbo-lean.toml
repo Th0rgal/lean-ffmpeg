@@ -52,6 +52,7 @@ allow = [
 ]
 
 [cache]
+url = "https://cas.lean.ci"
 auto_pull = true
 repo = "Th0rgal/lean-ffmpeg"
 tag = "turbo-lean-cache"
