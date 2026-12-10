@@ -1447,12 +1447,12 @@ def nativeIntrospectionLines (flag : String) : Option (List String) :=
     " DE  wav             WAV / WAVE (native sample-exact stream copy & trim)",
     " DE  webm            WebM (native multi-track stream copy & trim)"]
   if flag == "-version" || flag == "--version" then
-    some ["lffmpeg version 0.4.0-LeanAV (lean-ffmpeg, Lean 4.35.0, Standalone Zero-Exec)",
+    some ["lffmpeg version 0.4.0-LeanAV (lean-ffmpeg, Lean 4.36.0, Standalone Zero-Exec)",
           "unified independent_verified pipeline: h264, hevc, av1, prores, ffv1, png, aac, opus, flac, pcm_s16le",
           "native independent_verified containers: mp4, mov, ivf, ogg, mpegts, wav, flac, matroska, webm",
           "unsupported codec/container/feature combinations fail closed (no runtime ffmpeg)"]
   else if flag == "-buildconf" then
-    some ["  configuration:", "    --lean-toolchain=v4.35.0", "    --native-remux=mp4,ivf,wav,flac,matroska,webm",
+    some ["  configuration:", "    --lean-toolchain=v4.36.0", "    --native-remux=mp4,ivf,wav,flac,matroska,webm",
           "    --unified-pipeline=mp4,mov,ivf,ogg,mpegts,wav,flac,adts,hevc,h264,obu",
           "    --runtime-ffmpeg-for-introspection=no", "    --zero-exec=yes"]
   else if flag == "-license" || flag == "-L" then
@@ -2696,7 +2696,7 @@ def runFFmpegCli (args : List String) : IO UInt32 := do
         (s!"Unsupported input container or invalid media: {inPath}")
 
 def printLffmpegVersion : IO UInt32 := do
-  IO.println "lffmpeg version 0.4.0-LeanAV (lean-ffmpeg, Lean 4.35.0, Standalone Zero-Exec)"
+  IO.println "lffmpeg version 0.4.0-LeanAV (lean-ffmpeg, Lean 4.36.0, Standalone Zero-Exec)"
   IO.println "  FFmpeg-style -i video: h264, hevc, av1, prores, ffv1 (v3), png, copy (pure Lean 4 in-process)"
   IO.println "  FFmpeg-style -i audio: aac (AAC-LC), opus, flac, pcm_s16le, copy (pure Lean 4 in-process)"
   IO.println "  Diagnostic & filter subcommands: h264-probe, hevc-probe, av1-probe, lavfi-{probe,run}"

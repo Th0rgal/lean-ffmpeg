@@ -355,7 +355,10 @@ def main():
             raise RuntimeError("TURBO_LEAN_NO_RAW_LAKE_FALLBACK=1 requires a native turbo-lean binary for LeanAV")
         if turbo is not None:
             if LEAN_SYS.is_dir():
-                run(["lake", "build", "LeanSys"], cwd=LEAN_SYS, env=env)
+                # The pinned sibling checkout keeps its own lean-toolchain. Build it with the
+                # toolchain this repo selected so turbo-lean sees fresh .olean files.
+                run(["elan", "run", "--install", (ROOT / "lean-toolchain").read_text().strip(),
+                     "lake", "build", "LeanSys"], cwd=LEAN_SYS, env=env)
             # `turbo-lean --trust-domain untrusted` intentionally fails closed on out-of-workspace
             # sibling path deps (`../lean-sys`, `dag.rs:7843`), external path-dep FFI allowlists
             # (`host_effects.rs:327`), and non-Linux hosts without `bwrap` (macOS ephemeral VMs).

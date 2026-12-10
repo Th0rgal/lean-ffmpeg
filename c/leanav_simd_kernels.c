@@ -668,5 +668,9 @@ void uv__wait_children(void *loop) { (void)loop; }
 int uv_kill(int pid, int signum) { (void)pid; (void)signum; return -ENOSYS; }
 int uv_process_kill(void *process, int signum) { (void)process; (void)signum; return -ENOSYS; }
 int uv_spawn(void *loop, void *handle, const void *options) { (void)loop; (void)handle; (void)options; return -ENOSYS; }
+/* Lean 4.36's ld.lld retains libuv's process member (uv__io_fork -> fork) even
+ * though uv_spawn above replaces the spawn entrypoint. Provide a fail-closed
+ * fork so that undefined-symbol scan stays empty and no child is created. */
+pid_t fork(void) { errno = ENOSYS; return -1; }
 #endif /* LEANAV_ZERO_EXEC_STUB_ONLY */
 

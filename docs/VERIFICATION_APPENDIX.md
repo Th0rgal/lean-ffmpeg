@@ -1,13 +1,15 @@
 # Verification appendix
 
-Measured on `campaign/p1-0-unified-pipeline-20261106` under Lean `v4.35.0` and `turbo-lean@dc1656dc948f1d7bfc25d165575ae3819a2e8b97` (`audit-spec` v2.1).
+Measured on `campaign/p1-0-unified-pipeline-20261106`; the kernel check below (23247 declarations) was measured under Lean `v4.36.0` and `turbo-lean@dc1656dc948f1d7bfc25d165575ae3819a2e8b97` (`audit-spec` v2.1).
+
+The pre-bump measurement on the same campaign under Lean `v4.35.0` was 23,201 declarations.
 
 ## Kernel check
 
 `LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean`:
 
 ```
-Verified 23201 LeanAV declarations (0 sorryAx, 0 custom axioms).
+Verified 23247 LeanAV declarations (0 sorryAx, 0 custom axioms).
 ```
 
 38 `LeanAV/*.lean` modules, 87,100 lines. Axiom allowlist: `{propext, Quot.sound, Classical.choice}`.
