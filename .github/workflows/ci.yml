@@ -172,7 +172,11 @@ jobs:
           ! command -v ffprobe
           python3 -m unittest discover -s tests -p "test_*.py"
       - name: Install reference ffmpeg oracle
-        run: sudo apt-get install -y ffmpeg
+        # --reinstall: images that ship the ffmpeg package keep it "installed" after the step
+        # above deleted /usr/bin/ffmpeg, so a plain install is a no-op and the oracle is missing.
+        run: |
+          sudo apt-get install -y --reinstall ffmpeg
+          test -x /usr/bin/ffmpeg && /usr/bin/ffmpeg -hide_banner -version | head -1
       - name: Differential oracle suite
         run: |
           python3 - <<'PY'
