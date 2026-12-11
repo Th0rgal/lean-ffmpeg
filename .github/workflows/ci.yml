@@ -134,19 +134,20 @@ jobs:
               python3 - "$LEAN_PREFIX/bin/clang" "$CCACHE_BIN" <<'PY'
           import pathlib, sys
           target, ccache_bin = pathlib.Path(sys.argv[1]), sys.argv[2]
-          target.write_text(
-              "#!/bin/sh\n"
-              f'if [ -n "${{CCACHE_DIR:-}}" ] && [ -d "$CCACHE_DIR" ] && [ -w "$CCACHE_DIR" ] && [ -x "{ccache_bin}" ]; then\n'
-              "  has_c_flag=0; has_c_src=0\n"
-              '  for arg in "$@"; do\n'
-              '    case "$arg" in -c) has_c_flag=1 ;; *.c) has_c_src=1 ;; esac\n'
-              "  done\n"
-              '  if [ "$has_c_flag" = 1 ] && [ "$has_c_src" = 1 ]; then\n'
-              f'    exec "{ccache_bin}" "$0.real" "$@"\n'
-              "  fi\n"
-              "fi\n"
-              'exec "$0.real" "$@"\n'
-          )
+          lines = [
+              "#!/bin/sh",
+              'if [ -n "$CCACHE_DIR" ] && [ -d "$CCACHE_DIR" ] && [ -w "$CCACHE_DIR" ] && [ -x "' + ccache_bin + '" ]; then',
+              "  has_c_flag=0; has_c_src=0",
+              '  for arg in "$@"; do',
+              '    case "$arg" in -c) has_c_flag=1 ;; *.c) has_c_src=1 ;; esac',
+              "  done",
+              '  if [ "$has_c_flag" = 1 ] && [ "$has_c_src" = 1 ]; then',
+              '    exec "' + ccache_bin + '" "$0.real" "$@"',
+              "  fi",
+              "fi",
+              'exec "$0.real" "$@"',
+          ]
+          target.write_text("\n".join(lines) + "\n")
           target.chmod(0o755)
           PY
             else
@@ -155,19 +156,20 @@ jobs:
               python3 - "$RUNNER_TEMP/lean-cc/clang" "$CCACHE_BIN" "$REAL_CLANG" <<'PY'
           import pathlib, sys
           target, ccache_bin, real_clang = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-          target.write_text(
-              "#!/bin/sh\n"
-              f'if [ -n "${{CCACHE_DIR:-}}" ] && [ -d "$CCACHE_DIR" ] && [ -w "$CCACHE_DIR" ] && [ -x "{ccache_bin}" ]; then\n'
-              "  has_c_flag=0; has_c_src=0\n"
-              '  for arg in "$@"; do\n'
-              '    case "$arg" in -c) has_c_flag=1 ;; *.c) has_c_src=1 ;; esac\n'
-              "  done\n"
-              '  if [ "$has_c_flag" = 1 ] && [ "$has_c_src" = 1 ]; then\n'
-              f'    exec "{ccache_bin}" "{real_clang}" "$@"\n'
-              "  fi\n"
-              "fi\n"
-              f'exec "{real_clang}" "$@"\n'
-          )
+          lines = [
+              "#!/bin/sh",
+              'if [ -n "$CCACHE_DIR" ] && [ -d "$CCACHE_DIR" ] && [ -w "$CCACHE_DIR" ] && [ -x "' + ccache_bin + '" ]; then',
+              "  has_c_flag=0; has_c_src=0",
+              '  for arg in "$@"; do',
+              '    case "$arg" in -c) has_c_flag=1 ;; *.c) has_c_src=1 ;; esac',
+              "  done",
+              '  if [ "$has_c_flag" = 1 ] && [ "$has_c_src" = 1 ]; then',
+              '    exec "' + ccache_bin + '" "' + real_clang + '" "$@"',
+              "  fi",
+              "fi",
+              'exec "' + real_clang + '" "$@"',
+          ]
+          target.write_text("\n".join(lines) + "\n")
           target.chmod(0o755)
           PY
               export LEAN_CC="$RUNNER_TEMP/lean-cc/clang"
