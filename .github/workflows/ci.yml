@@ -118,27 +118,65 @@ jobs:
         run: &build-and-measure |
           set -euo pipefail
           LEAN_PREFIX="$("$HOME/.elan/bin/lean" --print-prefix)"
-          if [ -x "$LEAN_PREFIX/bin/clang" ]; then
-            REAL_CLANG="$LEAN_PREFIX/bin/clang"
-          else
-            REAL_CLANG="$(command -v clang)"
-          fi
-          if command -v ccache >/dev/null 2>&1; then
-            mkdir -p "$RUNNER_TEMP/lean-cc" "$RUNNER_TEMP/lean-ffmpeg-ccache"
-            printf '%s\n' '#!/bin/sh' "exec ccache \"$REAL_CLANG\" \"\$@\"" > "$RUNNER_TEMP/lean-cc/clang"
-            chmod 755 "$RUNNER_TEMP/lean-cc/clang"
-            export LEAN_CC="$RUNNER_TEMP/lean-cc/clang"
+          CCACHE_BIN="$(command -v ccache || true)"
+          if [ -n "$CCACHE_BIN" ]; then
+            mkdir -p "$RUNNER_TEMP/lean-ffmpeg-ccache"
             export CCACHE_DIR="$RUNNER_TEMP/lean-ffmpeg-ccache"
             export CCACHE_BASEDIR="$(cd .. && pwd)"
             export CCACHE_NOHASHDIR=1
             export CCACHE_COMPILERCHECK=content
             export CCACHE_NODIRECT=1
             export CCACHE_MAXSIZE=1G
-            ccache -z || true
+            if [ -x "$LEAN_PREFIX/bin/clang" ]; then
+              if [ ! -x "$LEAN_PREFIX/bin/clang.real" ]; then
+                mv "$LEAN_PREFIX/bin/clang" "$LEAN_PREFIX/bin/clang.real"
+              fi
+              python3 - "$LEAN_PREFIX/bin/clang" "$CCACHE_BIN" <<'PY'
+          import pathlib, sys
+          target, ccache_bin = pathlib.Path(sys.argv[1]), sys.argv[2]
+          target.write_text(
+              "#!/bin/sh\n"
+              f'if [ -n "${{CCACHE_DIR:-}}" ] && [ -d "$CCACHE_DIR" ] && [ -w "$CCACHE_DIR" ] && [ -x "{ccache_bin}" ]; then\n'
+              "  has_c_flag=0; has_c_src=0\n"
+              '  for arg in "$@"; do\n'
+              '    case "$arg" in -c) has_c_flag=1 ;; *.c) has_c_src=1 ;; esac\n'
+              "  done\n"
+              '  if [ "$has_c_flag" = 1 ] && [ "$has_c_src" = 1 ]; then\n'
+              f'    exec "{ccache_bin}" "$0.real" "$@"\n'
+              "  fi\n"
+              "fi\n"
+              'exec "$0.real" "$@"\n'
+          )
+          target.chmod(0o755)
+          PY
+            else
+              REAL_CLANG="$(command -v clang)"
+              mkdir -p "$RUNNER_TEMP/lean-cc"
+              python3 - "$RUNNER_TEMP/lean-cc/clang" "$CCACHE_BIN" "$REAL_CLANG" <<'PY'
+          import pathlib, sys
+          target, ccache_bin, real_clang = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          target.write_text(
+              "#!/bin/sh\n"
+              f'if [ -n "${{CCACHE_DIR:-}}" ] && [ -d "$CCACHE_DIR" ] && [ -w "$CCACHE_DIR" ] && [ -x "{ccache_bin}" ]; then\n'
+              "  has_c_flag=0; has_c_src=0\n"
+              '  for arg in "$@"; do\n'
+              '    case "$arg" in -c) has_c_flag=1 ;; *.c) has_c_src=1 ;; esac\n'
+              "  done\n"
+              '  if [ "$has_c_flag" = 1 ] && [ "$has_c_src" = 1 ]; then\n'
+              f'    exec "{ccache_bin}" "{real_clang}" "$@"\n'
+              "  fi\n"
+              "fi\n"
+              f'exec "{real_clang}" "$@"\n'
+          )
+          target.chmod(0o755)
+          PY
+              export LEAN_CC="$RUNNER_TEMP/lean-cc/clang"
+            fi
+            "$CCACHE_BIN" -z || true
           fi
           python3 scripts/build_turbo.py | tee "$RUNNER_TEMP/ffmpeg-build.log"
-          if command -v ccache >/dev/null 2>&1; then
-            ccache -s || true
+          if [ -n "$CCACHE_BIN" ]; then
+            "$CCACHE_BIN" -s || true
           fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             grep -E '"modules_cached": [1-9][0-9]*,' "$RUNNER_TEMP/ffmpeg-build.log"
@@ -266,6 +304,7 @@ jobs:
     runs-on: macos-15
     env:
       TURBO_LEAN_REF: 53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+      TURBO_LEAN_GIT: /opt/homebrew/bin/git
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
