@@ -35,19 +35,36 @@ sys.exit(0 if (res.wasSuccessful() and not res.skipped and res.testsRun > 0) els
 """
 
 
+# Measured wall-clock heavy suites (seconds) so they always launch at t=0 on dedicated workers
+# instead of trailing at the end because their source file size is small (e.g. test_hevc_main is 10 KB
+# but runs 433s of HEVC reference/candidate transcodes).
+LONG_POLE_PRIORITY = {
+    "test_hevc_main": 500_000_000,
+    "test_h264_entropy": 200_000_000,
+    "test_inproc_transcode": 200_000_000,
+    "test_lossless_codecs": 100_000_000,
+    "test_av1_main": 80_000_000,
+    "test_native_ffv1": 60_000_000,
+    "test_phase3_to_7": 40_000_000,
+    "test_h264_intra_transform": 30_000_000,
+    "test_native_remux": 20_000_000,
+}
+
+
 def discover_modules(suite_dir: Path, package_prefix: str) -> list[tuple[str, Path]]:
     files = [p for p in suite_dir.glob("test_*.py") if p.is_file()]
-    # Schedule largest test files first so long-pole suites start at t=0.
-    files.sort(key=lambda p: (-p.stat().st_size, p.name))
+    files.sort(key=lambda p: (-(LONG_POLE_PRIORITY.get(p.stem, 0) + p.stat().st_size), p.name))
     return [(f"{package_prefix}.{p.stem}" if package_prefix else p.stem, p) for p in files]
 
 
-def run_one_module(mod_name: str, repo_root: str) -> dict:
+def run_one_module(mod_name: str, repo_root: str, suite_rel: str) -> dict:
     t0 = time.monotonic()
+    suite_abs = str(Path(repo_root) / suite_rel)
     with tempfile.TemporaryDirectory(prefix=f"leanav-diff-{mod_name.rsplit('.', 1)[-1]}-") as tmpdir:
         env = os.environ.copy()
         existing_py = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = f"{repo_root}{os.pathsep}{existing_py}" if existing_py else repo_root
+        py_parts = [suite_abs, repo_root] + ([existing_py] if existing_py else [])
+        env["PYTHONPATH"] = os.pathsep.join(py_parts)
         env["TMPDIR"] = tmpdir
         proc = subprocess.run(
             [sys.executable, "-c", WORKER_SNIPPET, mod_name],
@@ -101,7 +118,7 @@ def run_suite(repo_root: Path, suite_rel: str, package_prefix: str, jobs: int) -
 
     with ProcessPoolExecutor(max_workers=workers) as pool:
         future_map = {
-            pool.submit(run_one_module, mod_name, str(repo_root)): mod_name
+            pool.submit(run_one_module, mod_name, str(repo_root), suite_rel): mod_name
             for mod_name, _ in modules
         }
         for fut in as_completed(future_map):
@@ -149,10 +166,11 @@ def self_test() -> int:
         (root / "tests" / "__init__.py").write_text("")
         (pkg / "__init__.py").write_text("")
         (pkg / "test_a.py").write_text(
-            "import unittest\nclass A(unittest.TestCase):\n    def test_ok(self):\n        self.assertEqual(2 + 2, 4)\n"
+            "import unittest\nSHARED_CONST = 42\nclass A(unittest.TestCase):\n    def test_ok(self):\n        self.assertEqual(2 + 2, 4)\n"
         )
+        # Sibling bare import (`from test_a import ...`, used by test_stream_copy_fastpath.py) must work.
         (pkg / "test_b.py").write_text(
-            "import unittest\nclass B(unittest.TestCase):\n    def test_ok(self):\n        self.assertTrue(True)\n"
+            "import unittest\nfrom test_a import SHARED_CONST\nclass B(unittest.TestCase):\n    def test_ok(self):\n        self.assertEqual(SHARED_CONST, 42)\n"
         )
         assert run_suite(root, "tests/differential", "tests.differential", 2) == 0
 
