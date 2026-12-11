@@ -3,6 +3,7 @@
 # c/leanav_lnir_*.ll) and lean-sys's POSIX shim externs (../lean-sys/c/lean_sys_shim.c).
 
 [ffi]
+cache_sources = ["c/**"]
 allow = [
   "LeanSys.Posix=LeanSys.Posix.rawOpenFlock=leansys_open_flock",
   "LeanSys.Posix=LeanSys.Posix.rawFsCloneOrLink=leansys_fs_clone_or_link",

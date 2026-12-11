@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   linux:
-    runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-auto-max4c-max16g-ubuntu-2604' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-auto-max8c-max16g-ubuntu-2604' || 'ubuntu-24.04' }}
     env:
-      TURBO_LEAN_REF: c27459ccc875273542feb96b9dca65f2030a327e
+      TURBO_LEAN_REF: 53f2fe6c02dec01967ae6cea390f8bb5d0548c38
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -49,8 +49,21 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Install clang and strace (no libav, no ffmpeg yet)
-        run: sudo apt-get update && sudo apt-get install -y clang strace && sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
+      - name: Install clang, ccache, and strace (no libav, no ffmpeg yet)
+        run: |
+          if ! command -v clang >/dev/null 2>&1 || ! command -v ccache >/dev/null 2>&1 || ! command -v strace >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y clang ccache strace
+          fi
+          sudo rm -f /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
+      - name: Restore compiled C object cache (ccache)
+        id: cache-ccache
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/lean-ffmpeg-ccache
+          key: lean-ffmpeg-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ github.sha }}
+          restore-keys: |
+            lean-ffmpeg-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
       - name: Restore turbo-lean CAS and lean-sys build cache
         id: cache-postbuild
         if: github.event_name != 'workflow_dispatch'
@@ -70,41 +83,17 @@ jobs:
           fi
           mkdir -p "$cache"
           echo "TURBO_LEAN_HOME=$cache" >> "$GITHUB_ENV"
-      - name: Restore cached turbo-lean CLI binary (read-only)
-        id: cache-turbo-bin
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/turbo-lean-action-bin
-          key: turbo-lean-bin-${{ runner.os }}-${{ runner.arch }}-${{ env.TURBO_LEAN_REF }}
-      - name: Install pinned turbo-lean CLI binary
+      - name: Install the CAS transport and pinned turbo-lean CLI
+        id: cache-client
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+      - name: Expose pinned turbo-lean CLI on PATH
+        env:
+          CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
         run: |
           set -euo pipefail
-          BIN_DIR="$HOME/.cache/turbo-lean-action-bin"
-          mkdir -p "$BIN_DIR"
-          if [ ! -x "$BIN_DIR/turbo-lean" ] || [ "$(cat "$BIN_DIR/.commit" 2>/dev/null || true)" != "$TURBO_LEAN_REF" ]; then
-            if ! command -v cargo >/dev/null 2>&1 || ! cargo --version | grep -Eq '1\.([89][0-9]|[1-9][0-9]{2})'; then
-              if command -v rustup >/dev/null 2>&1; then
-                rustup toolchain install stable --profile minimal
-                rustup default stable
-              else
-                curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
-              fi
-              export PATH="$HOME/.cargo/bin:$PATH"
-            fi
-            SRC_DIR="${RUNNER_TEMP}/turbo-lean-src"
-            rm -rf "$SRC_DIR"
-            git init -q "$SRC_DIR"
-            git -C "$SRC_DIR" fetch --depth 1 https://github.com/Th0rgal/turbo-lean.git "$TURBO_LEAN_REF"
-            git -C "$SRC_DIR" checkout -q FETCH_HEAD
-            cargo build --release --manifest-path "$SRC_DIR/Cargo.toml"
-            cp "$SRC_DIR/target/release/turbo-lean" "$BIN_DIR/turbo-lean"
-            echo "$TURBO_LEAN_REF" > "$BIN_DIR/.commit"
-          fi
-          echo "$BIN_DIR" >> "$GITHUB_PATH"
-          "$BIN_DIR/turbo-lean" --version
-      - name: Install the CAS transport
-        id: cache-client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
+          python3 -c 'import pathlib, sys; assert b"turbo_spec_verify_module_artifact_set" in pathlib.Path(sys.argv[1]).read_bytes(), "C-ABI kernel missing from turbo-lean binary"' "$CACHE_CLIENT"
+          echo "$(dirname "$CACHE_CLIENT")" >> "$GITHUB_PATH"
+          "$CACHE_CLIENT" --version
       - &restore-public
         name: Restore portable modules from lean.ci
         continue-on-error: ${{ github.event_name != 'workflow_dispatch' }}
@@ -127,8 +116,30 @@ jobs:
       - name: Build
         shell: bash
         run: &build-and-measure |
-          set -o pipefail
+          set -euo pipefail
+          LEAN_PREFIX="$("$HOME/.elan/bin/lean" --print-prefix)"
+          if [ -x "$LEAN_PREFIX/bin/clang" ]; then
+            REAL_CLANG="$LEAN_PREFIX/bin/clang"
+          else
+            REAL_CLANG="$(command -v clang)"
+          fi
+          if command -v ccache >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/lean-cc" "$RUNNER_TEMP/lean-ffmpeg-ccache"
+            printf '%s\n' '#!/bin/sh' "exec ccache \"$REAL_CLANG\" \"\$@\"" > "$RUNNER_TEMP/lean-cc/clang"
+            chmod 755 "$RUNNER_TEMP/lean-cc/clang"
+            export LEAN_CC="$RUNNER_TEMP/lean-cc/clang"
+            export CCACHE_DIR="$RUNNER_TEMP/lean-ffmpeg-ccache"
+            export CCACHE_BASEDIR="$(cd .. && pwd)"
+            export CCACHE_NOHASHDIR=1
+            export CCACHE_COMPILERCHECK=content
+            export CCACHE_NODIRECT=1
+            export CCACHE_MAXSIZE=1G
+            ccache -z || true
+          fi
           python3 scripts/build_turbo.py | tee "$RUNNER_TEMP/ffmpeg-build.log"
+          if command -v ccache >/dev/null 2>&1; then
+            ccache -s || true
+          fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             grep -E '"modules_cached": [1-9][0-9]*,' "$RUNNER_TEMP/ffmpeg-build.log"
           fi
@@ -157,12 +168,17 @@ jobs:
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'
-          import glob, json, subprocess, sys
+          from concurrent.futures import ThreadPoolExecutor
+          import glob, json, os, subprocess, sys
+          paths = sorted(glob.glob("LeanAV/*.lean"))
+          def audit_one(path):
+              res = subprocess.run(["turbo-lean", "--json", "audit-spec", path], capture_output=True, text=True, check=True)
+              return path, json.loads(res.stdout)
           total_audited = 0
           total_tight = 0
-          for path in sorted(glob.glob("LeanAV/*.lean")):
-              res = subprocess.run(["turbo-lean", "--json", "audit-spec", path], capture_output=True, text=True, check=True)
-              data = json.loads(res.stdout)
+          with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+              results = list(pool.map(audit_one, paths))
+          for path, data in results:
               audited = data["total_specs_audited"]
               tight = data["tight_specs"]
               vacuous = data.get("vacuous_specs", 0)
@@ -201,13 +217,7 @@ jobs:
           sudo apt-get install -y --reinstall ffmpeg
           test -x /usr/bin/ffmpeg && /usr/bin/ffmpeg -hide_banner -version | head -1
       - name: Differential oracle suite
-        run: |
-          python3 - <<'PY'
-          import sys, unittest
-          suite = unittest.defaultTestLoader.discover("tests/differential", pattern="test_*.py")
-          result = unittest.TextTestRunner(verbosity=2).run(suite)
-          sys.exit(0 if result.wasSuccessful() and not result.skipped else 1)
-          PY
+        run: python3 scripts/run_differential_parallel.py
       - name: CLI smoke tests
         run: |
           set +e
@@ -237,12 +247,12 @@ jobs:
       - name: Prune turbo-lean CAS before cache save
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
         run: turbo-lean --json gc --max-reclaimable-bytes 2147483648 || true
-      - name: Save cached turbo-lean CLI binary (default-branch push only)
-        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-turbo-bin.outputs.cache-hit != 'true' }}
+      - name: Save compiled C object cache (ccache)
+        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-ccache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
-          path: ~/.cache/turbo-lean-action-bin
-          key: turbo-lean-bin-${{ runner.os }}-${{ runner.arch }}-${{ env.TURBO_LEAN_REF }}
+          path: ${{ runner.temp }}/lean-ffmpeg-ccache
+          key: lean-ffmpeg-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ github.sha }}
       - name: Save turbo-lean CAS and lean-sys build cache
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-postbuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
@@ -255,7 +265,7 @@ jobs:
   macos:
     runs-on: macos-15
     env:
-      TURBO_LEAN_REF: c27459ccc875273542feb96b9dca65f2030a327e
+      TURBO_LEAN_REF: 53f2fe6c02dec01967ae6cea390f8bb5d0548c38
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -300,6 +310,17 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install ccache (no ffmpeg yet)
+        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ccache
+      - name: Restore compiled C object cache (ccache)
+        id: cache-ccache
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/lean-ffmpeg-ccache
+          key: lean-ffmpeg-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ github.sha }}
+          restore-keys: |
+            lean-ffmpeg-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
       - name: Restore turbo-lean CAS and lean-sys build cache
         id: cache-postbuild
         if: github.event_name != 'workflow_dispatch'
@@ -319,41 +340,17 @@ jobs:
           fi
           mkdir -p "$cache"
           echo "TURBO_LEAN_HOME=$cache" >> "$GITHUB_ENV"
-      - name: Restore cached turbo-lean CLI binary (read-only)
-        id: cache-turbo-bin
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/turbo-lean-action-bin
-          key: turbo-lean-bin-${{ runner.os }}-${{ runner.arch }}-${{ env.TURBO_LEAN_REF }}
-      - name: Install pinned turbo-lean CLI binary
+      - name: Install the CAS transport and pinned turbo-lean CLI
+        id: cache-client
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+      - name: Expose pinned turbo-lean CLI on PATH
+        env:
+          CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
         run: |
           set -euo pipefail
-          BIN_DIR="$HOME/.cache/turbo-lean-action-bin"
-          mkdir -p "$BIN_DIR"
-          if [ ! -x "$BIN_DIR/turbo-lean" ] || [ "$(cat "$BIN_DIR/.commit" 2>/dev/null || true)" != "$TURBO_LEAN_REF" ]; then
-            if ! command -v cargo >/dev/null 2>&1 || ! cargo --version | grep -Eq '1\.([89][0-9]|[1-9][0-9]{2})'; then
-              if command -v rustup >/dev/null 2>&1; then
-                rustup toolchain install stable --profile minimal
-                rustup default stable
-              else
-                curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
-              fi
-              export PATH="$HOME/.cargo/bin:$PATH"
-            fi
-            SRC_DIR="${RUNNER_TEMP}/turbo-lean-src"
-            rm -rf "$SRC_DIR"
-            git init -q "$SRC_DIR"
-            git -C "$SRC_DIR" fetch --depth 1 https://github.com/Th0rgal/turbo-lean.git "$TURBO_LEAN_REF"
-            git -C "$SRC_DIR" checkout -q FETCH_HEAD
-            cargo build --release --manifest-path "$SRC_DIR/Cargo.toml"
-            cp "$SRC_DIR/target/release/turbo-lean" "$BIN_DIR/turbo-lean"
-            echo "$TURBO_LEAN_REF" > "$BIN_DIR/.commit"
-          fi
-          echo "$BIN_DIR" >> "$GITHUB_PATH"
-          "$BIN_DIR/turbo-lean" --version
-      - name: Install the CAS transport
-        id: cache-client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
+          python3 -c 'import pathlib, sys; assert b"turbo_spec_verify_module_artifact_set" in pathlib.Path(sys.argv[1]).read_bytes(), "C-ABI kernel missing from turbo-lean binary"' "$CACHE_CLIENT"
+          echo "$(dirname "$CACHE_CLIENT")" >> "$GITHUB_PATH"
+          "$CACHE_CLIENT" --version
       - *restore-public
       - name: Build
         shell: bash
@@ -373,12 +370,17 @@ jobs:
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'
-          import glob, json, subprocess, sys
+          from concurrent.futures import ThreadPoolExecutor
+          import glob, json, os, subprocess, sys
+          paths = sorted(glob.glob("LeanAV/*.lean"))
+          def audit_one(path):
+              res = subprocess.run(["turbo-lean", "--json", "audit-spec", path], capture_output=True, text=True, check=True)
+              return path, json.loads(res.stdout)
           total_audited = 0
           total_tight = 0
-          for path in sorted(glob.glob("LeanAV/*.lean")):
-              res = subprocess.run(["turbo-lean", "--json", "audit-spec", path], capture_output=True, text=True, check=True)
-              data = json.loads(res.stdout)
+          with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+              results = list(pool.map(audit_one, paths))
+          for path, data in results:
               audited = data["total_specs_audited"]
               tight = data["tight_specs"]
               vacuous = data.get("vacuous_specs", 0)
@@ -415,27 +417,21 @@ jobs:
           PY
       - name: Install reference ffmpeg oracle (ffmpeg-full ships libaom-av1)
         run: |
-          brew install ffmpeg-full
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg-full
           echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
       - name: Differential oracle suite
-        run: |
-          python3 - <<'PY'
-          import sys, unittest
-          suite = unittest.defaultTestLoader.discover("tests/differential", pattern="test_*.py")
-          result = unittest.TextTestRunner(verbosity=2).run(suite)
-          sys.exit(0 if result.wasSuccessful() and not result.skipped else 1)
-          PY
+        run: python3 scripts/run_differential_parallel.py
       - *checksum-variant
       - *upload-variant
       - name: Prune turbo-lean CAS before cache save
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' }}
         run: turbo-lean --json gc --max-reclaimable-bytes 2147483648 || true
-      - name: Save cached turbo-lean CLI binary (default-branch push only)
-        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-turbo-bin.outputs.cache-hit != 'true' }}
+      - name: Save compiled C object cache (ccache)
+        if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-ccache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
-          path: ~/.cache/turbo-lean-action-bin
-          key: turbo-lean-bin-${{ runner.os }}-${{ runner.arch }}-${{ env.TURBO_LEAN_REF }}
+          path: ${{ runner.temp }}/lean-ffmpeg-ccache
+          key: lean-ffmpeg-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ github.sha }}
       - name: Save turbo-lean CAS and lean-sys build cache
         if: ${{ success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && steps.cache-postbuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
@@ -461,7 +457,7 @@ jobs:
           persist-credentials: false
       - name: Install the CAS transport
         id: cache-client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@b058245639dd8546e6a8cae2a40fa85fe1e6e05a
+        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
       - uses: actions/download-artifact@v4
         with:
           pattern: lean-ffmpeg-modules-*
