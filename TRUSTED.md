@@ -23,7 +23,7 @@ that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `
 
 - **Trusted:** the kernel checks the proofs; the code generator and runtime are trusted to execute the
   checked definitions faithfully, including `@[csimp]` replacements (each backed by a kernel-checked
-  equality, e.g. `LeanAV.Bitstream.bytesDropTake_eq_fast`).
+  equality and allowlisted under `[csimp]` in `turbo-lean.toml`, e.g. `LeanAV.Bitstream.bytesDropTake_eq_fast`).
 - **Checked by:** `lffmpeg self-test` (55 waves), the unit suite, and the differential suite.
 
 ## `@[extern]` declarations
