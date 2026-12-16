@@ -58,7 +58,7 @@ def stripNalEmulationBytes (nal : ByteArray) : ByteArray :=
 def packRawRbspToNal (raw : ByteArray) : ByteArray :=
   if raw.data.size == 0 then { data := #[] }
   else
-    let body : ByteArray := { data := (raw.data.toList.drop 1).toArray }
+    let body : ByteArray := bytesDropTake raw 1 (raw.data.size - 1)
     { data := #[raw.data.getD 0 0] ++ (addRbspEmulationBytes body).data }
 
 private def splitAnnexBStarts : Nat → Nat → ByteArray → List (Nat × Nat) → List (Nat × Nat)
@@ -80,7 +80,7 @@ private def sliceAnnexBNals (ba : ByteArray) : List (Nat × Nat) → List ByteAr
     let stopPos := match rest with
       | (nextPos, _) :: _ => nextPos
       | [] => ba.data.size
-    { data := ((ba.data.toList.drop (pos + slen)).take (stopPos - (pos + slen))).toArray } :: sliceAnnexBNals ba rest
+    bytesDropTake ba (pos + slen) (stopPos - (pos + slen)) :: sliceAnnexBNals ba rest
 
 def splitAnnexB (stream : ByteArray) : Array ByteArray :=
   if stream.data.size < 3 then #[]
@@ -1281,7 +1281,7 @@ def CabacDec.readPcmAndReinit (dec : CabacDec) (nbytes : Nat) : Option (ByteArra
   let byteStart := (dec.pos + 7) >>> 3
   if byteStart + nbytes > dec.rbsp.data.size then none
   else
-    let pcm : ByteArray := { data := ((dec.rbsp.data.toList.drop byteStart).take nbytes).toArray }
+    let pcm : ByteArray := bytesDropTake dec.rbsp byteStart nbytes
     let nextBitPos := (byteStart + nbytes) * 8
     let (ioff, pos') := cabacInitOffsetLoop dec.rbsp dec.total 9 nextBitPos 0
     some (pcm, { dec with pos := pos', irange := 510, ioffset := ioff })

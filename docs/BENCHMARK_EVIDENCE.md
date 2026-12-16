@@ -1,5 +1,64 @@
 # Benchmark evidence and limits
 
+## Paired CLI benchmark: 4K to 1080p YUV4MPEG2 (2026-12-16)
+
+Reproduce with:
+
+```bash
+python3 scripts/bench_vs_ffmpeg.py --runs 11 --frames 30 --ffmpeg-bin /path/to/ffmpeg-7.0.2-static/ffmpeg
+```
+
+Receipt: [`benchmarks/local_xeon_receipt.json`](benchmarks/local_xeon_receipt.json) (every sample, both
+command lines, output validation, hardware, and tool versions).
+
+**Host:** Intel Xeon E3-1270 v6 @ 3.80 GHz (4 cores / 8 threads, AVX2 + FMA, no AVX-512), 31 GiB RAM,
+Ubuntu 26.04.1, Linux 7.0.0 x86_64. **Tools:** official static `ffmpeg 7.0.2` (johnvansickle build,
+`libzimg`), `lffmpeg` built from this branch with Lean `v4.36.0`, run with `PATH=/nonexistent`.
+
+**Method:** a deterministic 30-frame 3840x2160 4:2:0 `.y4m` clip (PQ-like luma ramp, specular bands,
+checker edges, BT.2020-style chroma gradients, 373 MB) is generated under `/tmp`. Two warmup pairs,
+then 11 measured pairs, interleaved: even pairs run `lffmpeg` first, odd pairs run `ffmpeg` first. Each
+output is checked for a `YUV4MPEG2 W1920 H1080` header, exactly 30 frames, non-trivial luma variance,
+and an `ffprobe` geometry and frame count match. Wall time covers the whole process (read 373 MB, filter,
+write 93 MB). Files are staged in `/tmp`, never `/dev/shm`, because the `lffmpeg` path guard rejects
+`/dev/*`.
+
+| Suite | `lffmpeg` median (CV) | `ffmpeg` median (CV) | `lffmpeg` FPS | `ffmpeg` FPS | Speedup |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `4k_hdr_to_1080p_sdr_y4m` | 175.80 ms (5.6%) | 622.23 ms (4.8%) | 170.6 | 48.2 | **3.54x** |
+| `4k_to_1080p_scale_y4m` | 157.52 ms (1.1%) | 140.22 ms (17.4%) | 190.5 | 214.0 | 0.89x |
+
+Command lines:
+
+- `lffmpeg -y -i in_4k.y4m -vf scale=1920:1080,tonemap=reinhard,colorspace=bt709 out.y4m`
+- `ffmpeg ... -vf scale=1920:1080,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=reinhard:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p out.y4m`
+  (`setparams` only tags the frames as BT.2020 PQ, because YUV4MPEG2 carries no colorimetry and `zscale`
+  refuses untagged input.)
+- Scale suite: `-vf scale=1920:1080` on both sides (`ffmpeg` default bicubic, `lffmpeg` 2x2 box).
+
+How to read these numbers:
+
+- **The HDR suite compares different work, not matched image quality.** `lffmpeg` runs the proved
+  fixed-point path: a 2x2 box downscale, the PQ10 knee on luma, and the Q10 BT.2020 to BT.709 chroma
+  matrix, all at 1.5 B/px. On 8-bit input that knee is exactly a clamp to studio range `[16, 235]`
+  (theorem `tonemapPq10ToBt709Sdr8_shl2_eq_clamp`). `ffmpeg` linearizes PQ in 32-bit float RGB
+  (`gbrpf32le`, 12 B/px), applies Reinhard, and re-encodes BT.709. The outputs differ substantially:
+  frame 0 luma PSNR between them is 8.5 dB (mean luma 144.6 vs. 79.0). The speedup shows the cost of
+  the float multi-pass chain, not that `lffmpeg` reproduces it.
+- **The plain scale suite is a loss (0.89x)**, even though `lffmpeg` uses the simpler 2x2 box filter
+  (frame 0 luma PSNR vs. `ffmpeg` bicubic: 40.6 dB). The same `lffmpeg` command with `-f null` still
+  takes about 130 ms, so most of the time is reading the 373 MB input into one `ByteArray` and slicing
+  frames, not the scale kernel.
+- CV is above the 3% target on three of the four series (the `ffmpeg` scale series reaches 17%), so treat
+  the second digit as noise. The coordinator plans to rerun on a dedicated `lean.ci` VM.
+- The packed route writes its output atomically (`.tmp` then `rename`) without `fsync`, the same
+  durability as stock `ffmpeg`. Before this change the `fsync` alone cost about 200 ms per run.
+
+The earlier README figure (`174.49 ms` vs. `653.68 ms`, 3.74x) was a kernel-level measurement on `/dev/shm`,
+not this end-to-end CLI run.
+
+## Historical campaign evidence
+
 The retained cross-hardware figures are campaign measurements recorded in
 the mission journal `maxwell_overnight_campaign_log.md` (Wave 9, W9-B4).
 The exact relevant journal row is preserved in

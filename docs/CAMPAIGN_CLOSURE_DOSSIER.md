@@ -1,5 +1,14 @@
 # Campaign Closure Dossier: FFmpeg Parity & Maxwell Qualification (`lean-ffmpeg`)
 
+The 2026-12-16 `lean-native` showcase update (`feat/lean-native-showcase` over `0e2c58e`) under Lean
+v4.36.0 wires the packed LNIR `rawvideo`/`.y4m` scale + tonemap + BT.709 route into the CLI, adds
+YUV4MPEG2 demux and mux, and adds the `LeanAV.NativeShowcase` cone compiled offline by `lean-native`
+v3 (`docs/benchmarks/lean_native_v3_receipt.json`). It audits **23,334 declarations with zero
+sorryAx/custom axioms** (`87,499` LOC across 39 `LeanAV/*.lean` modules) and **820/820
+`non_vacuous_and_tight` specifications** (`Bitstream`: 29, `NativeShowcase`: 6, other modules as
+listed below; `0` vacuous, `0` trivial, `0` shadowed). Paired CLI benchmarks are in
+[`BENCHMARK_EVIDENCE.md`](BENCHMARK_EVIDENCE.md).
+
 The 2026-11-06 P1.0 unified multi-stream pipeline qualification
 (`campaign/p1-0-unified-pipeline-20261106` over `627b45e1`) under Lean v4.35.0 and
 `turbo-lean` (`dc1656dc948f1d7bfc25d165575ae3819a2e8b97`, `audit-spec` v2.1) replaces

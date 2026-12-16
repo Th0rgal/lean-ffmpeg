@@ -1,86 +1,131 @@
-# lean-ffmpeg (`LeanAV`)
+<p align="center">
+  <img src="logo.svg" width="140" alt="lean-ffmpeg" />
+</p>
 
-`lffmpeg` is a Lean 4 `v4.36.0` command-line tool with an `ffmpeg`-compatible interface. It builds and runs as a standalone binary: codec, container, and filter work that it accepts is done in-process. It does not bundle `ffmpeg` and it does not spawn one.
+<h1 align="center">lean-ffmpeg</h1>
 
-## Native, in-process
+<p align="center">
+  <strong>Experimental multimedia engine in Lean 4 that tests whether formal verification can buy native performance.</strong>
+</p>
 
-- H.264 High 8-bit 4:2:0 with AAC-LC or Opus in MP4/MOV/MPEG-TS (Baseline/Main/High, CAVLC and CABAC, I/P/B, 8x8 transform, frame crop, explicit and implicit weighted prediction, Q8 bilinear scale, mono/stereo AAC-LC)
-- HEVC Main 8-bit 4:2:0 (`-i` / `-c:v hevc` and `hevc-probe`; Annex-B, `hvcC`, MP4/MOV, and MPEG-TS)
-- AV1 Main 8-bit 4:2:0 (`-i` / `-c:v av1` and `av1-probe`; OBU, IVF, and MP4/MOV)
-- Apple ProRes 422 (`-i` / `-c:v prores` in MP4/MOV)
-- Opus audio (`-i` / `-c:a opus` in Ogg/Opus and MP4/MOV)
-- MPEG-TS (`-i` / `-f mpegts` PAT/PMT/PES mux and demux) and Ogg (`-i` / `-f ogg` mux and demux)
-- FFV1 version 3
-- PNG (Zlib/DEFLATE)
-- FLAC
-- Stream copy for MP4, MOV, MKV, WebM, WAV, FLAC, and IVF
-- lavfi sources and filters: `color`, `testsrc`, `nullsrc`, `overlay`, `split`, `hstack`, `vstack`, `sine`, `anullsrc`, `amix`, `amerge`, `asplit`, and `md5` / `framemd5`
-- Scale and the `colorspace=bt709` / tonemap path
+<p align="center">
+  Built with <a href="https://veritylabs.dev/tools"><b>The Verity Lean Stack</b></a><br/>
+  <a href="https://github.com/Th0rgal/turbo-lean">turbo-lean</a> ·
+  <a href="https://github.com/Th0rgal/lean-native">lean-native</a> ·
+  <a href="https://github.com/Th0rgal/lean-sys">lean-sys</a> ·
+  <a href="https://github.com/Th0rgal/lean-ui">lean-ui</a>
+</p>
 
-## Fail-closed
+Most formal verification projects spend runtime budget to buy security. `lean-ffmpeg` (`lffmpeg`) explores the opposite direction: using proofs in **Lean 4** to remove defensive runtime work (float promotion, hardware division, intermediate frame passes, and heap copies) that unverified code keeps in case values overflow or drift.
 
-Unsupported input is rejected. It is not silently delegated to another binary. That includes codecs outside the native set (`aac_fixed`, VP9, VVC, and the rest), H.264 / HEVC / AV1 10-bit, 4:4:4, 4:2:2, High-10, RExt, and professional profiles, GPU acceleration (`-hwaccel`, CUDA, VAAPI, VideoToolbox), network and unsafe protocols, and `-filter_complex` graphs the lavfi typechecker rejects. The process exits non-zero, prints a structured diagnostic, and writes no output file.
+`lffmpeg` is a standalone binary with an `ffmpeg`-compatible CLI. Every supported container, codec, and filter runs in-process: no child process, no `libav*` linkage, no bundled `ffmpeg`. Anything outside its scope fails closed with a structured diagnostic and writes no output file.
 
-## What the proofs cover
+---
 
-The Lean kernel check reports `0 sorryAx`; the only axioms are `{propext, Quot.sound, Classical.choice}`. `turbo-lean audit-spec` marks every audited specification `non_vacuous_and_tight` (no vacuous, trivial, or shadowed specs). `SymbolicTV` checks the 46 LNIR kernels for undefined behavior, domain, poison, return, and memory. Differential tests compare byte-exact or bounded-LSB output against a reference `ffmpeg` oracle that is not part of the binary. Counts, per-module tables, and the FATE record are in [`docs/VERIFICATION_APPENDIX.md`](docs/VERIFICATION_APPENDIX.md).
+## 1. Why proofs help performance: 4K HDR to 1080p SDR
 
-## TCB
+To downscale 4K BT.2020 HDR to 1080p BT.709 SDR, stock `ffmpeg` (`scale + zscale + tonemap=reinhard + zscale`) promotes `1.5 B/pixel` YUV420p into **`12 B/pixel` planar 32-bit float RGB (`gbrpf32le`)** across several full-frame passes, so chained transforms cannot overflow or lose precision.
 
-The trusted computing base is the Lean 4 runtime, the `lean-sys` POSIX shim, `c/leanav_simd_kernels.c` (FFI and OS glue only; it no longer spawns a child), the 14 unproved LLVM outer shells, and the LLVM 18 backend. There is no `ffmpeg` in the TCB.
+`lean-ffmpeg` proves the overflow bounds, division-free reciprocal shifts, and color-matrix fixed points once, in the Lean kernel, then runs the whole chain in fixed-point integers at **`1.5 B/pixel`**: one LNIR scale pass, then one in-place filter pass on the freshly scaled buffer (`lean_is_exclusive`, Perceus reuse).
 
-## Benchmarks
+```lean
+-- Division-free 3x3 downscale: reciprocal multiply-shift equals rounded division for every 8-bit 3x3 sum
+theorem box3x3_recip_mul_exact_for_all_u8_sums (s : Nat) (h : s ≤ 2295) :
+    ((s + 4) * 7282) / 65536 = (s + 4) / 9 := by omega
 
-Published timings are historical and are not a speed claim for this commit. On a Ryzen 9 9950X the archived campaign measured 443.78 ms vs 486.39 ms FFmpeg for 1080p to 540p (1.10×) and 500.16 ms vs 946.64 ms for 540p plus tonemap plus BT.709 (1.89×); other rows in that table were slower. The accepted paired baseline `ae6ed0b` (1080p120 YUV420p to 960×540 lossless H.264) was 10.5057 s vs 10.2235 s FFmpeg 6.1.1, 2.86% slower, with `timing_valid: true`. A later noisy run was rejected because CV exceeded 3%. Methodology and the full table are in [`docs/BENCHMARK_EVIDENCE.md`](docs/BENCHMARK_EVIDENCE.md), [`docs/BOUNDED_BASELINE_20261028.md`](docs/BOUNDED_BASELINE_20261028.md), and [`docs/benchmark-campaign-excerpt.json`](docs/benchmark-campaign-excerpt.json).
+-- Float-free PQ10 -> BT.709 knee: on 8-bit input it is exactly a clamp to studio range [16, 235]
+theorem tonemapPq10ToBt709Sdr8_shl2_eq_clamp (b : UInt8) :
+    tonemapPq10ToBt709Sdr8 (b.toUInt16 <<< 2) = (Nat.max 16 (Nat.min 235 b.toNat)).toUInt8 := by
+  revert b; decide
 
-## Build
+-- Q10 BT.2020 -> BT.709 chroma matrix: neutral gray is an exact fixed point (plus off-axis checks)
+theorem cscBt2020ToBt709_and_tonemap_invariants :
+    cscChromaBt2020ToBt709Q10 128 128 = (128, 128) ∧ cscChromaBt2020ToBt709Q10 64 192 = (61, 192) ∧ ...
+```
 
-Requires Lean `v4.36.0`, a sibling checkout of [`lean-sys`](https://github.com/Th0rgal/lean-sys) at `077775ba387f1eeb2976cb8763b4633b8d5ce313`, and `clang`. A system `ffmpeg` is used only as an external oracle for `tests/differential`.
+### Paired benchmark (`3840x2160 -> 1920x1080`, 30 frames, `.y4m`)
+
+`N = 11` interleaved A/B pairs after 2 warmups, files in `/tmp`, whole-process wall time (read 373 MB, filter, write 93 MB). Host: Intel Xeon E3-1270 v6 @ 3.80 GHz (4C/8T, AVX2), 31 GiB RAM, Linux 7.0. `lffmpeg` (Lean `v4.36.0`, `PATH=/nonexistent`) vs. official static `ffmpeg 7.0.2`:
+
+| Workload | Representation | `lffmpeg` median (CV) | `ffmpeg` median (CV) | Speedup |
+| :--- | :--- | ---: | ---: | ---: |
+| `scale=1920:1080,tonemap=reinhard,colorspace=bt709` vs. `scale + zscale + gbrpf32le + tonemap=reinhard + zscale` | `1.5 B/px` integer vs. `12 B/px` float | **175.80 ms** (5.6%), 170.6 FPS | 622.23 ms (4.8%), 48.2 FPS | **3.54x** |
+| `scale=1920:1080` (2x2 box vs. `ffmpeg` default bicubic) | both 8-bit | 157.52 ms (1.1%) | 140.22 ms (17.4%) | 0.89x |
+
+Read the HDR row carefully: it measures the work each pipeline does, **not** equal output. On 8-bit input `lffmpeg`'s tonemap is the proved studio-range knee, while `zscale` performs a full PQ linearization and Reinhard curve; the two outputs differ (frame 0 luma PSNR 8.5 dB). Plain scaling is still slower than `ffmpeg`, mostly because of whole-file input I/O. A dedicated `lean.ci` VM rerun is planned. Reproduce with `python3 scripts/bench_vs_ffmpeg.py --runs 11 --ffmpeg-bin /path/to/ffmpeg`; methodology, receipts, and limits are in [`docs/BENCHMARK_EVIDENCE.md`](docs/BENCHMARK_EVIDENCE.md).
+
+---
+
+## 2. How it works
+
+```mermaid
+flowchart LR
+  CLI["1. CLI and PlanIR gates"]:::verified --> PIPE["2. Pure Lean 4 demux, codecs, lavfi DAG"]:::verified
+  PIPE --> LNIR["3. LNIR pixel kernels (lean-native)"]:::verified
+  LNIR --> SHELL["4. Strided SIMD shells and C-ABI glue"]:::trusted
+
+  classDef verified fill:#DCFCE7,stroke:#15803D,stroke-width:2px,color:#14532D
+  classDef trusted fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,color:#1E293B
+```
+
+1. **Fail-closed admission and `PlanIR`:** parses `ffmpeg` flags, validates container bounds and filtergraph types (`LavfiGraph`), and rejects out-of-scope codecs, bit depths, or protocols before touching an output path.
+2. **In-process codecs, containers, and filters:**
+   - **Video and images:** H.264 (8-bit 4:2:0 Baseline/Main/High, CAVLC and CABAC, I/P/B), HEVC Main 8-bit 4:2:0, AV1 Main 8-bit 4:2:0, Apple ProRes 422, FFV1 v3, PNG.
+   - **Audio:** AAC-LC, Opus (CELT silence packets), FLAC, PCM (`u8`/`s16le`/`s24le`/`s32le`).
+   - **Containers and filters:** MP4/MOV, MPEG-TS, MKV/WebM (stream copy and FFV1), Ogg, IVF, WAV, FLAC, ADTS, raw I420 and YUV4MPEG2 (`.y4m`), plus a typed `lavfi` DAG (`scale`, `tonemap`, `colorspace=bt709`, `crop`, `pad`, `eq`, `boxblur`, `overlay`, `hstack`, `vstack`, `amix`, `amerge`, `md5`/`framemd5`).
+   - `rawvideo`/`.y4m` input with `-vf scale=W:H[,tonemap][,colorspace=bt709]` takes a direct packed-buffer route (no per-frame `VideoFrame` boxing) that is tested byte-identical to the general graph route.
+3. **LNIR kernels:** 46 pixel and DSP cores were lowered to LLVM 18 by the pinned October 2026 `lean-native-core`. Current [`lean-native`](https://github.com/Th0rgal/lean-native) v3 compiles the `LeanAV.NativeShowcase` hot cone offline (`--backend=hybrid`: 10 declarations proved and compiled, 4 signed `Int32` fallbacks; [receipt](docs/benchmarks/lean_native_v3_receipt.json)). The shipped binary still compiles its Lean modules with stock `lean -c`.
+4. **Trusted computing base:** Lean 4 `v4.36.0` kernel and runtime, the [`lean-sys`](https://github.com/Th0rgal/lean-sys) POSIX shim, `c/leanav_simd_kernels.c` (676 lines of zero-spawn FFI and `pread`/`pwrite` glue), 14 deterministic strided `u8`/`u16le` LLVM outer shells, and `clang`/LLVM. No `ffmpeg` code is in the TCB. Details: [`TRUSTED.md`](TRUSTED.md).
+
+---
+
+## 3. Quickstart
+
+Requires Lean `v4.36.0` (via `elan`), a sibling checkout of [`lean-sys`](https://github.com/Th0rgal/lean-sys), and `clang`:
 
 ```bash
-# Optional: pre-warm local CAS from rolling release cache if available
+# 1. Build standalone lffmpeg (optionally hydrate prebuilt artifacts first)
 turbo-lean cache pull || true
-
 export LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean'
 python3 scripts/build_turbo.py
-./scripts/regen_lnir_c_kernels.sh --check-ir
+
+# 2. Self-test waves, FFI and LNIR kernel checks, and the axiom audit (23,334 declarations)
 ./.lake/build/bin/lffmpeg self-test
 ./.lake/build/bin/lffmpeg verify-ffi
 ./.lake/build/bin/lffmpeg verify-kernels
 lean scripts/check_axioms.lean
+
+# 3. 4K -> 1080p downscale, tonemap, and BT.709 chroma conversion (no subprocesses)
+./.lake/build/bin/lffmpeg -y -i input_4k.y4m -vf "scale=1920:1080,tonemap=reinhard,colorspace=bt709" output_1080p.y4m
 ```
+
+---
+
+## 4. Scope and honest limits
+
+- **Experimental showcase, not a drop-in `ffmpeg` replacement.** Across 39 modules (`87,499` LOC) the Lean kernel checks `23,334` declarations with `0 sorryAx` (axioms `{propext, Quot.sound, Classical.choice}` only), and `turbo-lean audit-spec` reports `820/820` `non_vacuous_and_tight` specifications ([`docs/VERIFICATION_APPENDIX.md`](docs/VERIFICATION_APPENDIX.md)). Proofs cover specific kernels and gates, not end-to-end codec conformance.
+- **Where it wins and where it loses.** The fused fixed-point scale and color path beats `ffmpeg`'s float `zscale` chain on wall time, as shown above, but with a simpler tonemap curve. Plain scaling is slower, and the pure-Lean entropy and motion stages for H.264, HEVC, AV1, and FLAC are far slower than `libx264`, `libx265`, and `libdav1d` assembly.
+- **Fail-closed boundary.** 10-bit, 4:2:2, and 4:4:4 profiles (including `.y4m` `C420p10`, `C422`, `C444`, and interlaced streams), VP9/VVC, hardware acceleration (`-hwaccel`, CUDA, VAAPI, VideoToolbox), and network protocols exit non-zero by design rather than shelling out to another binary.
+
+---
 
 ## The Verity Lean Stack
 
-`lean-ffmpeg` is part of **[The Verity Lean Stack](https://veritylabs.dev/tools)** — an open-source Lean 4 toolchain, runtime, compiler, and verified application ecosystem:
-
-### Core Toolchain & Runtimes
+`lean-ffmpeg` is part of **[The Verity Lean Stack](https://veritylabs.dev/tools)**:
 
 | Repository | Role |
-| --- | --- |
-| [`Th0rgal/turbo-lean`](https://github.com/Th0rgal/turbo-lean) | Content-addressed incremental Lean 4 build DAG engine, rolling GitHub Release CAS sync (`turbo-lean cache pull` / `push`), shared-RAM CoW Zygote MCP workers, sandboxed `pr-verify` / `ci-verify` with `[verify] protected_paths`, and `audit-spec --proved-runs` / `spec-card` / CPU `fast-check` |
-| [`Th0rgal/lean-native`](https://github.com/Th0rgal/lean-native) | Standalone formally verified optimizing compiler backend (`Lean.Compiler.LCNF` → `LNIR0` → `LLVMAst`, `--backend=lnir\|lake-llvm\|hybrid`, offline `lean-native optimize` with `@[csimp]` certs, plus opt-in Metal/CUDA/TPU/MCU targets) |
-| [`Th0rgal/lean-sys`](https://github.com/Th0rgal/lean-sys) | Standalone `0 import Lean`, `libleanrt.a`-only verified systems & wire runtime (crash-atomic WAL/CAS/LSM storage, `ShmRing` IPC, zero-copy JSON/JSON-RPC 2.0, HTTP/1.1 Keep-Alive, Landlock sandboxing, and unboxed C-ABI safety gates) |
-| [`Th0rgal/lean-ui`](https://github.com/Th0rgal/lean-ui) | Pure Lean 4 GPU-accelerated native UI engine (Wayland, Vulkan 1.3 SDF pipeline, HarfBuzz/FreeType) with `233/233` kernel-checked layout, damage, focus, glyph-atlas, and Shared Verified Widget Kit specifications |
+| :--- | :--- |
+| [`Th0rgal/turbo-lean`](https://github.com/Th0rgal/turbo-lean) | Content-addressed incremental Lean 4 build engine, CAS cache sync, persistent Zygote MCP server, and sandboxed PR/spec gate |
+| [`Th0rgal/lean-native`](https://github.com/Th0rgal/lean-native) | Formally verified optimizing compiler backend for Lean 4 (`LCNF -> LNIR0 -> LLVMAst`, `--backend=lnir\|lake-llvm\|hybrid`, `lean-native optimize`) |
+| [`Th0rgal/lean-sys`](https://github.com/Th0rgal/lean-sys) | `0 import Lean` verified systems runtime (WAL/CAS/LSM storage, POSIX I/O, HTTP/1.1, Landlock, C-ABI gates) |
+| [`Th0rgal/lean-ui`](https://github.com/Th0rgal/lean-ui) | Pure Lean 4 GPU-accelerated native UI engine (Wayland, Vulkan 1.3 SDF, HarfBuzz/FreeType) |
+| [`lfglabs-dev/verity`](https://github.com/lfglabs-dev/verity) | Formally verified EVM smart-contract compiler and embedded DSL in Lean 4 |
+| [`Th0rgal/verity-signer`](https://github.com/Th0rgal/verity-signer) | Bare-metal post-quantum Ethereum hardware signer (`leanSPHINCS`) compiled to RISC-V via `lean-native` on open Baochip-1x silicon |
+| [`Th0rgal/orb`](https://github.com/Th0rgal/orb) | Multi-agent orchestration platform backed by a formal Lean 4 decision kernel |
+| [`Th0rgal/folio-photos`](https://github.com/Th0rgal/folio-photos) + [`Th0rgal/fuji-bridge`](https://github.com/Th0rgal/fuji-bridge) | Local-first photo library and Fujifilm X-series camera bridge on `lean-sys` and `lean-ui` |
+| [`Th0rgal/scribe`](https://github.com/Th0rgal/scribe) | Local-first Markdown, LaTeX, and multi-speaker voice notes app on `lean-ui` |
+| [`lfglabs-dev/lean-silicon`](https://github.com/lfglabs-dev/lean-silicon) | Traceable Lean 4-to-RTL hardware assurance chain (`LSC-1` and Tiny Tapeout SKY130 `LSC-1u`) |
 
-### Verified Compilers, Platforms & Applications
-
-| Repository | Role |
-| --- | --- |
-| [`Th0rgal/orb`](https://github.com/Th0rgal/orb) | Multi-agent orchestration platform (`OrbCore`, `OrbNode`, `OrbLocald`) backed by a formal Lean 4 decision kernel (`Orb/Kernel.lean`), native desktop shell, and Jetpack Compose Android client |
-| [`lfglabs-dev/verity`](https://github.com/lfglabs-dev/verity) | Formally verified EVM smart-contract compiler and embedded DSL in Lean 4 with Solidity import and differential validation |
-| [`Th0rgal/lean-ffmpeg`](https://github.com/Th0rgal/lean-ffmpeg) *(this repo)* | Standalone in-process Lean 4 multimedia engine (`lffmpeg` / `LeanAV`) with formally verified demuxing, decoding, filters, and muxing |
-| [`Th0rgal/folio-photos`](https://github.com/Th0rgal/folio-photos) + [`Th0rgal/fuji-bridge`](https://github.com/Th0rgal/fuji-bridge) | Sovereign local-first photo library and Fujifilm X-series camera bridge built on `lean-sys`, `lean-ui` desktop shells, and Jetpack Compose Android clients |
-| [`Th0rgal/scribe`](https://github.com/Th0rgal/scribe) | Local-first Markdown, LaTeX, and multi-speaker voice notes app with hybrid Lean 4 / `lean-ui` desktop chrome (`ScribeDesktop`), `scribe-locald`, and Android client |
-| [`lfglabs-dev/lean-silicon`](https://github.com/lfglabs-dev/lean-silicon) | Traceable Lean 4-to-RTL hardware assurance chain for a physical scalar coprocessor for `leanVM-b` (`LSC-1` and Tiny Tapeout SKY130 `LSC-1µ`) |
-
-<!-- thin-repo-kit:contributing -->
 ## Contributing
 
-Pull requests are mechanically triaged into `tier:docs-only`, `tier:mechanical-only` (fast-tracked), and `tier:spec-or-tcb-delta` (30-second Spec Brief + `CODEOWNERS` review):
-
-```bash
-turbo-lean cache pull && turbo-lean pr-verify
-```
-
-See [**`CONTRIBUTING.md`**](CONTRIBUTING.md) for the PR lanes & rules, and [**`ROADMAP.md`**](ROADMAP.md) for active tracks to avoid overlapping and self-contained targets ready to grab.
+Pull requests are mechanically triaged with `turbo-lean cache pull && turbo-lean pr-verify` (see [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`ROADMAP.md`](ROADMAP.md)). Historical campaign benchmarks and FATE records are in [`docs/BENCHMARK_EVIDENCE.md`](docs/BENCHMARK_EVIDENCE.md) and [`docs/CAMPAIGN_CLOSURE_DOSSIER.md`](docs/CAMPAIGN_CLOSURE_DOSSIER.md).

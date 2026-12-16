@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="68 68 376 376" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="av-src" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="av-mid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="av-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0.48"/>
+    </linearGradient>
+    <linearGradient id="av-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="av-play" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Back frame: high-resolution raw input stream -->
+  <path d="M 97.5 229.8 Q 97.5 211.8 113.1 202.8 L 307.1 90.8 Q 322.7 81.8 322.7 99.8 L 322.7 255.8 Q 322.7 273.8 307.1 282.8 L 113.1 394.8 Q 97.5 403.8 97.5 385.8 Z" fill="url(#av-src)" fill-opacity="0.94" stroke="#64748B" stroke-width="4.6" stroke-linejoin="round"/>
+
+  <!-- Middle frame: verified LNIR transform & filter stage -->
+  <path d="M 177.2 268.8 Q 177.2 252.8 191.0 244.8 L 353.9 150.8 Q 367.7 142.8 367.7 158.8 L 367.7 288.8 Q 367.7 304.8 353.9 312.8 L 191.0 406.8 Q 177.2 414.8 177.2 398.8 Z" fill="url(#av-mid)" fill-opacity="0.92" stroke="#94A3B8" stroke-width="4.5" stroke-linejoin="round"/>
+
+  <!-- Front frame: scaled output glass plane -->
+  <path d="M 255.1 306.8 Q 255.1 292.8 267.3 285.8 L 402.4 207.8 Q 414.5 200.8 414.5 214.8 L 414.5 322.8 Q 414.5 336.8 402.4 343.8 L 267.3 421.8 Q 255.1 428.8 255.1 414.8 Z" fill="url(#av-glass)" stroke="url(#av-edge)" stroke-width="5.0" stroke-linejoin="round"/>
+
+  <!-- Verified play core -->
+  <path d="M 314.9 297.3 Q 314.9 291.3 320.8 292.2 L 357.4 297.5 Q 363.4 298.3 359.7 303.1 L 318.5 356.6 Q 314.9 361.3 314.9 355.3 Z" fill="url(#av-play)" stroke="#0284C7" stroke-opacity="0.65" stroke-width="2.8" stroke-linejoin="round"/>
+</svg>

@@ -43,6 +43,18 @@ def writeMediaFileAtomic (dstPath : String) (ba : ByteArray) : IO (SysResult UIn
     | .error e => pure (.error e)
     | .ok () => pure (.ok (xxh64Slice (ByteSlice.ofByteArray ba)))
 
+/-- Atomic (`.tmp` + `rename`) media writer without `fsync` or a secondary XXH64 pass.
+    Readers never observe a partial file; durability across power loss matches stock `ffmpeg`
+    (page cache only). Returns the number of bytes written. -/
+def writeMediaFileAtomicNoSync (dstPath : String) (ba : ByteArray) : IO (SysResult UInt64) := do
+  let tmpPath := dstPath ++ ".tmp"
+  match ← withFd tmpPath 4 (fun fd => writeAll fd ba false) with
+  | .error e => pure (.error e)
+  | .ok _ =>
+    match ← atomicRename tmpPath dstPath with
+    | .error e => pure (.error e)
+    | .ok () => pure (.ok ba.size.toUInt64)
+
 /-- Fast streaming media file writer (`writeMediaFileStreaming`):
     Writes `ba` directly to `dstPath` via `LeanSys.Posix.withFd` (`O_CREAT|O_TRUNC|O_WRONLY`)
     without forcing a synchronous hardware `fsync` or computing a secondary full-file XXH64 hash. -/

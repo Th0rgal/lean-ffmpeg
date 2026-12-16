@@ -1,0 +1,120 @@
+{
+  "schema": "lean-ffmpeg/lean_native_v3_receipt/v1",
+  "generated_utc": "2026-12-16T12:05:17Z",
+  "lean_native": {
+    "version": "lean-native v2.0.0",
+    "binary": "/var/lib/sandboxed-node/a19cdce1-9244-443e-8cbe-2adbb1faeaca/repos/lean-native/.lake/build/bin/lean-native",
+    "git_rev": "6cc9e8e",
+    "self_test": "[lean-native v2] self-test PASSED (LNIR0 -> LLVMAst roundtrip, FastCheck, BackendMode hybrid ELF link, Wave 1 rows R1-R4)"
+  },
+  "lean_ffmpeg_git_rev": "0e2c58e",
+  "source": "LeanAV/NativeShowcase.lean",
+  "module": "LeanAV.NativeShowcase",
+  "commands": [
+    "lean-native backend-plan LeanAV/NativeShowcase.lean --backend=hybrid --module LeanAV.NativeShowcase",
+    "lean-native emit-llvm LeanAV/NativeShowcase.lean -o docs/benchmarks/lean_native_v3_showcase_x86_64.ll"
+  ],
+  "summary": {
+    "proved_count": 10,
+    "compiled_count": 10,
+    "fallback_count": 4,
+    "fully_proved_closure": false,
+    "proved": [
+      "annexBStartCode3U64",
+      "annexBStartCode3U64 (boxed)",
+      "box3x3RecipU32",
+      "box3x3RecipU32 (boxed)",
+      "hasZeroByteU64",
+      "hasZeroByteU64 (boxed)",
+      "tonemapKneeU32",
+      "tonemapKneeU32 (boxed)",
+      "tonemapLumaU8",
+      "tonemapLumaU8 (boxed)"
+    ],
+    "fallback": [
+      "clipI32",
+      "clipI32 (boxed)",
+      "cscChromaQ10Packed",
+      "cscChromaQ10Packed (boxed)"
+    ],
+    "fallback_note": "cscChromaQ10Packed and clipI32 use signed Int32 arithmetic, which the current LNIR0 ingest leaves to the stock Lean backend in hybrid mode."
+  },
+  "llvm_artifact": {
+    "path": "docs/benchmarks/lean_native_v3_showcase_x86_64.ll",
+    "sha256": "f86b88224cf8439e3a6e7a7eae9aaf35739c2e4dbb8e7f5338a77c4af29b265a",
+    "lines": 323,
+    "defines": [
+      "l_LeanAV_NativeShowcase_annexBStartCode3U64",
+      "l_LeanAV_NativeShowcase_annexBStartCode3U64___boxed",
+      "l_LeanAV_NativeShowcase_box3x3RecipU32",
+      "l_LeanAV_NativeShowcase_box3x3RecipU32___boxed",
+      "l_LeanAV_NativeShowcase_hasZeroByteU64",
+      "l_LeanAV_NativeShowcase_hasZeroByteU64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapKneeU32",
+      "l_LeanAV_NativeShowcase_tonemapKneeU32___boxed",
+      "l_LeanAV_NativeShowcase_tonemapLumaU8",
+      "l_LeanAV_NativeShowcase_tonemapLumaU8___boxed"
+    ]
+  },
+  "backend_plan": {
+    "backend": "hybrid",
+    "module": "LeanAV.NativeShowcase",
+    "lto_mode": "off",
+    "proved_decls": [
+      "l_LeanAV_NativeShowcase_tonemapKneeU32___boxed",
+      "l_LeanAV_NativeShowcase_annexBStartCode3U64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapLumaU8___boxed",
+      "l_LeanAV_NativeShowcase_hasZeroByteU64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapLumaU8",
+      "l_LeanAV_NativeShowcase_hasZeroByteU64",
+      "l_LeanAV_NativeShowcase_tonemapKneeU32",
+      "l_LeanAV_NativeShowcase_box3x3RecipU32___boxed",
+      "l_LeanAV_NativeShowcase_box3x3RecipU32",
+      "l_LeanAV_NativeShowcase_annexBStartCode3U64"
+    ],
+    "ast_roundtrip_verified_decls": [
+      "l_LeanAV_NativeShowcase_tonemapKneeU32___boxed",
+      "l_LeanAV_NativeShowcase_annexBStartCode3U64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapLumaU8___boxed",
+      "l_LeanAV_NativeShowcase_hasZeroByteU64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapLumaU8",
+      "l_LeanAV_NativeShowcase_hasZeroByteU64",
+      "l_LeanAV_NativeShowcase_tonemapKneeU32",
+      "l_LeanAV_NativeShowcase_box3x3RecipU32___boxed",
+      "l_LeanAV_NativeShowcase_box3x3RecipU32",
+      "l_LeanAV_NativeShowcase_annexBStartCode3U64"
+    ],
+    "compiled_decls": [
+      "l_LeanAV_NativeShowcase_tonemapKneeU32___boxed",
+      "l_LeanAV_NativeShowcase_annexBStartCode3U64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapLumaU8___boxed",
+      "l_LeanAV_NativeShowcase_hasZeroByteU64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapLumaU8",
+      "l_LeanAV_NativeShowcase_hasZeroByteU64",
+      "l_LeanAV_NativeShowcase_tonemapKneeU32",
+      "l_LeanAV_NativeShowcase_box3x3RecipU32___boxed",
+      "l_LeanAV_NativeShowcase_box3x3RecipU32",
+      "l_LeanAV_NativeShowcase_annexBStartCode3U64"
+    ],
+    "fallback_decls": [
+      "l_LeanAV_NativeShowcase_cscChromaQ10Packed___boxed",
+      "l_LeanAV_NativeShowcase_cscChromaQ10Packed",
+      "l_LeanAV_NativeShowcase_clipI32___boxed",
+      "l_LeanAV_NativeShowcase_clipI32"
+    ],
+    "proved_count": 10,
+    "compiled_count": 10,
+    "fallback_count": 4,
+    "fully_proved_closure": false,
+    "policy_excluded_fallbacks": [],
+    "unexplained_fallbacks": [
+      "l_LeanAV_NativeShowcase_cscChromaQ10Packed___boxed",
+      "l_LeanAV_NativeShowcase_cscChromaQ10Packed",
+      "l_LeanAV_NativeShowcase_clipI32___boxed",
+      "l_LeanAV_NativeShowcase_clipI32"
+    ],
+    "policy_excluded_fallback_count": 0,
+    "unexplained_fallback_count": 4,
+    "row4_gate_holds": false
+  }
+}

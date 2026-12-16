@@ -1,6 +1,6 @@
 # Verification appendix
 
-Measured on `campaign/p1-0-unified-pipeline-20261106`; the kernel check below (23247 declarations) was measured under Lean `v4.36.0` and `turbo-lean@dc1656dc948f1d7bfc25d165575ae3819a2e8b97` (`audit-spec` v2.1).
+Measured on `feat/lean-native-showcase` (2026-12-16) under Lean `v4.36.0`; the CI audit pins `turbo-lean@dc1656dc948f1d7bfc25d165575ae3819a2e8b97` (`audit-spec` v2.1). The previous P1.0 measurement (`campaign/p1-0-unified-pipeline-20261106`) was 23,247 declarations and 812/812 specs.
 
 The pre-bump measurement on the same campaign under Lean `v4.35.0` was 23,201 declarations.
 
@@ -9,14 +9,14 @@ The pre-bump measurement on the same campaign under Lean `v4.35.0` was 23,201 de
 `LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean`:
 
 ```
-Verified 23247 LeanAV declarations (0 sorryAx, 0 custom axioms).
+Verified 23334 LeanAV declarations (0 sorryAx, 0 custom axioms).
 ```
 
-38 `LeanAV/*.lean` modules, 87,100 lines. Axiom allowlist: `{propext, Quot.sound, Classical.choice}`.
+39 `LeanAV/*.lean` modules, 87,499 lines. Axiom allowlist: `{propext, Quot.sound, Classical.choice}`.
 
 ## Tight specifications
 
-`turbo-lean --json audit-spec` on every `LeanAV/*.lean`: **812/812** `non_vacuous_and_tight`, 0 vacuous, 0 trivial, 0 shadowed.
+`turbo-lean --json audit-spec` on every `LeanAV/*.lean`: **820/820** `non_vacuous_and_tight`, 0 vacuous, 0 trivial, 0 shadowed.
 
 | Module | Specs |
 | :--- | ---: |
@@ -32,7 +32,7 @@ Verified 23247 LeanAV declarations (0 sorryAx, 0 custom axioms).
 | `Audio` | 35 |
 | `H264EntropyProofs` | 31 |
 | `Scale` | 28 |
-| `Bitstream` | 27 |
+| `Bitstream` | 29 |
 | `Av1MainProofs` | 26 |
 | `H264SyntaxProofs` | 26 |
 | `HevcMainProofs` | 23 |
@@ -42,6 +42,7 @@ Verified 23247 LeanAV declarations (0 sorryAx, 0 custom axioms).
 | `Domain` | 8 |
 | `InprocTranscode` | 8 |
 | `Md5` | 7 |
+| `NativeShowcase` | 6 |
 | `Cli` | 6 |
 | `Filter` | 6 |
 | `LavfiGraph` | 5 |
@@ -60,6 +61,6 @@ These numbers are from the Wave 2 sweep (`reports/fate-sweep-wave2-complete-2026
 | Suite | Targets | Passed | Exact | Notes |
 | :--- | ---: | ---: | ---: | :--- |
 | Isolated external-lib (`suite_d_ext_37`) | 37 | 36/37 | 28/28 | 8 skipped; 1 non-candidate C API helper failure (`fate-api-astc-profile`) |
-| Unavailable host hardware / arch | 35 | not runnable | — | 33 `fate-filter-scale_cuda-*` (no NVIDIA GPU) + 2 native `aarch64` |
+| Unavailable host hardware / arch | 35 | not runnable | n/a | 33 `fate-filter-scale_cuda-*` (no NVIDIA GPU) + 2 native `aarch64` |
 
 Passing a delegated FATE target on that older binary checked CLI parsing and plan lowering, not standalone codec parity. This branch rejects those routes instead of spawning `ffmpeg`.

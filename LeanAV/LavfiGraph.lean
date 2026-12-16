@@ -1489,6 +1489,87 @@ def buildVideoQueue (cap : Nat) (frames : Array VideoFrame) : EdgeBufferQueue :=
 def buildAudioQueue (cap : Nat) (af : AudioFrame) : EdgeBufferQueue :=
   EdgeBufferQueue.push (EdgeBufferQueue.empty (Nat.max 1 cap)) (.audio af)
 
+/-- Append the visible `rows x cols` window of `p` to `out`.
+    Contiguous planes append one slice, strided planes append one slice per row, and
+    planes whose backing store is shorter than the window keep the zero-fill `getPixel` semantics. -/
+def appendPlaneWindow (out : ByteArray) (p : Plane2D) (rows cols : Nat) : ByteArray := Id.run do
+  if rows == 0 || cols == 0 then return out
+  let inWindow := rows ≤ p.height && cols ≤ p.width
+  if inWindow && p.stride == cols && rows * cols ≤ p.data.size then
+    if p.data.size == rows * cols then return out ++ p.data
+    else return p.data.copySlice 0 out out.size (rows * cols)
+  else if inWindow && cols ≤ p.stride && (rows - 1) * p.stride + cols ≤ p.data.size then
+    let mut o := out
+    for r in [:rows] do
+      o := p.data.copySlice (r * p.stride) o o.size cols
+    return o
+  else
+    let mut o := out
+    for r in [:rows] do
+      for c in [:cols] do
+        o := o.push (p.getPixel r c)
+    return o
+
+/-- Pack planar `yuv420p` `VideoFrame`s into raw contiguous I420 bytes (plane slices, no per-pixel loop). -/
+def packVideoFramesYuv420pRaw (frames : Array VideoFrame) : ByteArray := Id.run do
+  let total := frames.foldl (fun n vf =>
+    if vf.planes.size >= 3 then n + vf.planes.foldl (fun m p => m + p.width * p.height) 0 else n) 0
+  let mut out := ByteArray.emptyWithCapacity total
+  for vf in frames do
+    if vf.planes.size >= 3 then
+      for pIdx in [:3] do
+        let p := vf.planes[pIdx]!
+        out := appendPlaneWindow out p p.height p.width
+  return out
+
+/-- Pack `VideoFrame`s into raw `RGB24` bytes (studio BT.601 decode). -/
+def packVideoFramesRgb24Raw (frames : Array VideoFrame) : ByteArray := Id.run do
+  let mut out := ByteArray.emptyWithCapacity (frames.foldl (fun n vf => n + vf.width * vf.height * 3) 0)
+  for vf in frames do
+    let rgb := yuv420pToRgb24Plane { vf with colorMatrix := .bt601 }
+    out := appendPlaneWindow out rgb vf.height (vf.width * 3)
+  return out
+
+/-- Pack `VideoFrame`s into raw `GRAY8` luma bytes. -/
+def packVideoFramesGray8Raw (frames : Array VideoFrame) : ByteArray := Id.run do
+  let mut out := ByteArray.emptyWithCapacity (frames.foldl (fun n vf => n + vf.width * vf.height) 0)
+  for vf in frames do
+    if vf.planes.size >= 1 then
+      out := appendPlaneWindow out vf.planes[0]! vf.height vf.width
+  return out
+
+/-- Slice one packed I420 frame starting at `base` into three contiguous planes
+    (`O(1)` `ByteArray.extract` per plane instead of per-pixel `setPixel` writes). -/
+def sliceYuv420pFrame (width height : Nat) (raw : ByteArray) (base : Nat) (pts : UInt64)
+    (colorMatrix : ColorMatrix := .bt709) : VideoFrame :=
+  let yBytes := width * height
+  let uvBytes := (width / 2) * (height / 2)
+  let pY : Plane2D := { data := raw.extract base (base + yBytes), width := width, height := height, stride := width }
+  let pU : Plane2D := { data := raw.extract (base + yBytes) (base + yBytes + uvBytes),
+                        width := width / 2, height := height / 2, stride := width / 2 }
+  let pV : Plane2D := { data := raw.extract (base + yBytes + uvBytes) (base + yBytes + 2 * uvBytes),
+                        width := width / 2, height := height / 2, stride := width / 2 }
+  { width := width, height := height, pixFmt := .yuv420p, colorMatrix := colorMatrix,
+    pts := pts, duration := 1, planes := #[pY, pU, pV] }
+
+/-- Even-dimension, exactly packed-shaped `yuv420p` frame accepted by the fixed-point LNIR pixel filter. -/
+def packedYuv420pFrameShape (vf : VideoFrame) : Bool :=
+  vf.pixFmt == .yuv420p && vf.planes.size == 3 && vf.width ≥ 2 && vf.height ≥ 2 &&
+  vf.width % 2 == 0 && vf.height % 2 == 0 &&
+  vf.planes[0]!.width == vf.width && vf.planes[0]!.height == vf.height &&
+  vf.planes[1]!.width == vf.width / 2 && vf.planes[1]!.height == vf.height / 2 &&
+  vf.planes[2]!.width == vf.width / 2 && vf.planes[2]!.height == vf.height / 2
+
+/-- Apply the verified fixed-point LNIR pixel filter (`flags`: `1` = BT.2020 -> BT.709 Q10 chroma,
+    `2` = PQ10 -> BT.709 studio luma knee) to a packed-shaped `yuv420p` frame. Other frames pass through. -/
+def execVideoPixelFiltersYuv420p (vf : VideoFrame) (flags : UInt32) : VideoFrame :=
+  if !packedYuv420pFrameShape vf then vf
+  else
+    let packed := packVideoFramesYuv420pRaw #[vf]
+    let filtered := applyPixelFiltersYuv420pFrameFast packed vf.width vf.height flags
+    { sliceYuv420pFrame vf.width vf.height filtered 0 vf.pts vf.colorMatrix with
+      duration := vf.duration, timeBase := vf.timeBase }
+
 /-- Execute one compiled `TypedNode` against the pad queue map. -/
 def executeTypedNode (node : TypedNode) (padMap : List (String × EdgeBufferQueue))
     (queueCap : Nat := maxLavfiVideoFrames) : Except String (List (String × EdgeBufferQueue)) := do
@@ -1519,7 +1600,7 @@ def executeTypedNode (node : TypedNode) (padMap : List (String × EdgeBufferQueu
     return singleOut (buildAudioQueue 4 (genAnullsrcAudioFrame sr ch durMs))
   | .vfScale dstW dstH =>
     let q ← lookupQ (node.inputs.headD "")
-    let vfs := (drainVideoQueue q).map (fun vf => scaleVideoFrameYuv420p vf dstW dstH)
+    let vfs := (drainVideoQueue q).map (fun vf => scaleVideoFrameYuv420pFast vf dstW dstH)
     return singleOut (buildVideoQueue queueCap vfs)
   | .vfCrop x0 y0 cw ch =>
     let q ← lookupQ (node.inputs.headD "")
@@ -1603,11 +1684,14 @@ def executeTypedNode (node : TypedNode) (padMap : List (String × EdgeBufferQueu
   | .vfColorspace tgt =>
     let q ← lookupQ (node.inputs.headD "")
     let cm : ColorMatrix := if tgt == "bt601" then .bt601 else if tgt == "bt2020" then .bt2020ncl else .bt709
-    let vfs := (drainVideoQueue q).map (fun vf => { vf with colorMatrix := cm })
+    let vfs := (drainVideoQueue q).map (fun vf =>
+      if tgt == "bt709" then { execVideoPixelFiltersYuv420p vf 1 with colorMatrix := cm }
+      else { vf with colorMatrix := cm })
     return singleOut (buildVideoQueue queueCap vfs)
   | .vfTonemap _ =>
     let q ← lookupQ (node.inputs.headD "")
-    let vfs := (drainVideoQueue q).map (fun vf => execVideoEq vf 280 0 false)
+    let vfs := (drainVideoQueue q).map (fun vf =>
+      if packedYuv420pFrameShape vf then execVideoPixelFiltersYuv420p vf 2 else execVideoEq vf 280 0 false)
     return singleOut (buildVideoQueue queueCap vfs)
   | .afVolume gQ8 =>
     let af := drainAudioQueue (← lookupQ (node.inputs.headD ""))
@@ -1654,39 +1738,6 @@ def executeTypedFilterGraph (tg : TypedFilterGraph)
     | some q => outs := outs ++ [(p, fmt, q)]
     | none => throw s!"missing output queue for [{p}]"
   return outs
-
-/-- Pack planar `yuv420p` `VideoFrame`s into raw contiguous I420 bytes. -/
-def packVideoFramesYuv420pRaw (frames : Array VideoFrame) : ByteArray := Id.run do
-  let mut out := ByteArray.empty
-  for vf in frames do
-    if vf.planes.size >= 3 then
-      for pIdx in [:3] do
-        let p := vf.planes[pIdx]!
-        for r in [:p.height] do
-          for c in [:p.width] do
-            out := out.push (p.getPixel r c)
-  return out
-
-/-- Pack `VideoFrame`s into raw `RGB24` bytes (studio BT.601 decode). -/
-def packVideoFramesRgb24Raw (frames : Array VideoFrame) : ByteArray := Id.run do
-  let mut out := ByteArray.empty
-  for vf in frames do
-    let rgb := yuv420pToRgb24Plane { vf with colorMatrix := .bt601 }
-    for r in [:vf.height] do
-      for c in [:vf.width * 3] do
-        out := out.push (rgb.getPixel r c)
-  return out
-
-/-- Pack `VideoFrame`s into raw `GRAY8` luma bytes. -/
-def packVideoFramesGray8Raw (frames : Array VideoFrame) : ByteArray := Id.run do
-  let mut out := ByteArray.empty
-  for vf in frames do
-    if vf.planes.size >= 1 then
-      let p := vf.planes[0]!
-      for r in [:vf.height] do
-        for c in [:vf.width] do
-          out := out.push (p.getPixel r c)
-  return out
 
 /-- Direct RGB24 emission when a graph is a single `testsrc` node, avoiding 4:2:0 subsampling loss. -/
 def packDirectTestsrcRgb24? (tg : TypedFilterGraph) (maxFrames? : Option Nat := none) : Option ByteArray :=

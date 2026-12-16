@@ -23,6 +23,28 @@ structure BitReader where
   slice     : ByteSlice
   bitOffset : Nat
 
+/-- List-model sub-slice `b[a, a + n)`: kernel-reducible for `decide`-checked byte vectors. -/
+def bytesDropTake (b : ByteArray) (a n : Nat) : ByteArray :=
+  { data := ((b.data.toList.drop a).take n).toArray }
+
+/-- Runtime sub-slice `b[a, a + n)` via one `ByteArray.extract` (no intermediate `List`). -/
+@[inline]
+def bytesDropTakeFast (b : ByteArray) (a n : Nat) : ByteArray :=
+  b.extract a (a + n)
+
+/-- `ByteArray.extract` agrees with the `List` model, so compiled code may use the `O(n)` slice. -/
+theorem byteArray_extract_eq_dropTake (b : ByteArray) (a n : Nat) :
+    b.extract a (a + n) = { data := ((b.data.toList.drop a).take n).toArray } := by
+  apply ByteArray.ext
+  rw [ByteArray.data_extract]
+  apply Array.ext'
+  simp [Array.toList_extract, List.take_drop]
+
+@[csimp]
+theorem bytesDropTake_eq_fast : @bytesDropTake = @bytesDropTakeFast := by
+  funext b a n
+  exact (byteArray_extract_eq_dropTake b a n).symm
+
 namespace BitReader
 
 /-- Initialize a `BitReader` at bit 0 of `slice`. -/
