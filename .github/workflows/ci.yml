@@ -46,6 +46,8 @@ jobs:
         run: git clone https://github.com/Th0rgal/lean-sys.git ../lean-sys && git -C ../lean-sys checkout 077775ba387f1eeb2976cb8763b4633b8d5ce313
       - name: Install Lean
         run: |
+          export ELAN_HOME="$HOME/.elan"
+          echo "ELAN_HOME=$HOME/.elan" >> "$GITHUB_ENV"
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -348,6 +350,8 @@ jobs:
           PY
       - name: Install Lean
         run: |
+          export ELAN_HOME="$HOME/.elan"
+          echo "ELAN_HOME=$HOME/.elan" >> "$GITHUB_ENV"
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
