@@ -45,14 +45,19 @@ theorem cscBt2020ToBt709_and_tonemap_invariants :
 
 ### Paired benchmark (`3840x2160 -> 1920x1080`, 30 frames, `.y4m`)
 
-`N = 11` interleaved A/B pairs after 2 warmups, files in `/tmp`, whole-process wall time (read 373 MB, filter, write 93 MB). Host: Intel Xeon E3-1270 v6 @ 3.80 GHz (4C/8T, AVX2), 31 GiB RAM, Linux 7.0. `lffmpeg` (Lean `v4.36.0`, `PATH=/nonexistent`) vs. official static `ffmpeg 7.0.2`:
+`N = 11` interleaved A/B pairs after warmups, files in `/tmp`, whole-process wall time (read 373 MB, filter, write 93 MB). `lffmpeg` (single-threaded, Lean `v4.36.0`, `PATH=/nonexistent`) vs. official static `ffmpeg 7.0.2` (multi-threaded default):
 
-| Workload | Representation | `lffmpeg` median (CV) | `ffmpeg` median (CV) | Speedup |
+- **`lean.ci` `large` VM ([receipt](docs/benchmarks/flagship_leanci_receipt.json)):** AMD Ryzen 9 9950X3D (Zen 5, 8 vCPU KVM slice @ ~4.29 GHz, 96 MiB L3 3D V-Cache, `AVX2` + `AVX-512` `f/dq/bw/vl/vbmi/vnni`), 31.3 GiB RAM, Ubuntu 26.04 LTS (`Linux 7.0.0-38-generic x86_64`).
+- **Bare-metal Xeon host ([receipt](docs/benchmarks/local_xeon_receipt.json)):** Intel Xeon E3-1270 v6 @ 3.80 GHz (4C/8T, `AVX2` + `FMA`), 31.2 GiB RAM, Ubuntu 26.04.1 (`Linux 7.0.0 x86_64`).
+
+| Host | Workload | `lffmpeg` median (min, CV) | `ffmpeg` median (min, CV) | Speedup (median / min) |
 | :--- | :--- | ---: | ---: | ---: |
-| `scale=1920:1080,tonemap=reinhard,colorspace=bt709` vs. `scale + zscale + gbrpf32le + tonemap=reinhard + zscale` | `1.5 B/px` integer vs. `12 B/px` float | **175.80 ms** (5.6%), 170.6 FPS | 622.23 ms (4.8%), 48.2 FPS | **3.54x** |
-| `scale=1920:1080` (2x2 box vs. `ffmpeg` default bicubic) | both 8-bit | 157.52 ms (1.1%) | 140.22 ms (17.4%) | 0.89x |
+| **`lean.ci` VM** (`Ryzen 9 9950X3D`, 8 vCPU, 31.3 GiB) | `scale=1920:1080,tonemap=reinhard,colorspace=bt709` vs. `scale + zscale + gbrpf32le + tonemap=reinhard + zscale` | **95.31 ms** (87.69 ms, 18.2%), **314.8 FPS** | 412.39 ms (263.18 ms, 42.6%), 72.7 FPS | **4.33x** / **3.00x** |
+| **`lean.ci` VM** (`Ryzen 9 9950X3D`, 8 vCPU, 31.3 GiB) | `scale=1920:1080` (2x2 box, 1T vs. `ffmpeg` default bicubic, 8T) | **83.71 ms** (77.95 ms, 10.0%), 358.4 FPS | 89.17 ms (66.81 ms, 109.6%), 336.4 FPS | **1.06x** / 0.86x |
+| **Bare-metal** (`Xeon E3-1270 v6`, 4C/8T, 31.2 GiB) | `scale=1920:1080,tonemap=reinhard,colorspace=bt709` vs. `scale + zscale + gbrpf32le + tonemap=reinhard + zscale` | **175.80 ms** (172.07 ms, 5.6%), **170.6 FPS** | 622.23 ms (588.61 ms, 4.8%), 48.2 FPS | **3.54x** / **3.42x** |
+| **Bare-metal** (`Xeon E3-1270 v6`, 4C/8T, 31.2 GiB) | `scale=1920:1080` (2x2 box, 1T vs. `ffmpeg` default bicubic, 8T) | 157.52 ms (156.10 ms, 1.1%), 190.5 FPS | **140.22 ms** (134.81 ms, 17.4%), 214.0 FPS | 0.89x / 0.86x |
 
-Read the HDR row carefully: it measures the work each pipeline does, **not** equal output. On 8-bit input `lffmpeg`'s tonemap is the proved studio-range knee, while `zscale` performs a full PQ linearization and Reinhard curve; the two outputs differ (frame 0 luma PSNR 8.5 dB). Plain scaling is still slower than `ffmpeg`, mostly because of whole-file input I/O. A dedicated `lean.ci` VM rerun is planned. Reproduce with `python3 scripts/bench_vs_ffmpeg.py --runs 11 --ffmpeg-bin /path/to/ffmpeg`; methodology, receipts, and limits are in [`docs/BENCHMARK_EVIDENCE.md`](docs/BENCHMARK_EVIDENCE.md).
+Read the HDR rows carefully: they measure the work each pipeline performs, **not** identical output curves. On 8-bit input `lffmpeg`'s tonemap is the proved studio-range PQ10 knee, while `zscale` performs a full `gbrpf32le` float PQ linearization and Reinhard curve (frame 0 luma PSNR 8.5 dB between them). On the shared-host KVM `lean.ci` VM, 8-thread `ffmpeg` barrier-stalls whenever a neighbor CI slice preempts one vCPU (inflating `ffmpeg` CV), so both median and fastest-sample (`min`) speedups are shown (`4.33x` median, `3.00x` min). Reproduce with `python3 scripts/bench_vs_ffmpeg.py --runs 11 --ffmpeg-bin /path/to/ffmpeg`; full sample arrays, methodology, and limits are in [`docs/BENCHMARK_EVIDENCE.md`](docs/BENCHMARK_EVIDENCE.md).
 
 ---
 
