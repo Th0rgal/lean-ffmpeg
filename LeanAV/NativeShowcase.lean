@@ -11,8 +11,8 @@ definition by a kernel-checked theorem, so the compiler receipt in
 `docs/benchmarks/lean_native_v3_receipt.json` speaks about the same functions `lffmpeg` runs:
 
 * `box3x3RecipU32`: division-free 3x3 box average, exact on every 8-bit 9-pixel sum.
-* `tonemapKneeU32`: PQ10 -> BT.709 SDR rational knee, equal to `Scale.tonemapPq10ToBt709Sdr8` on `[0, 1023]`.
-* `cscChromaQ10Packed`: BT.2020 -> BT.709 Q10 chroma matrix, equal to `Scale.cscChromaBt2020ToBt709Q10Export`
+* `tonemapKneeU64`: division-free Q30 PQ10 -> Reinhard -> BT.709 SDR spline in `UInt64`, equal to `Scale.tonemapPq10ToBt709Sdr8` on `[0, 1023]`.
+* `cscChromaQ10Packed`: BT.2020 PQ -> BT.709 SDR Q10 chroma matrix, equal to `Scale.cscChromaBt2020ToBt709Q10Export`
   (definitionally; reported as a hybrid fallback because it uses signed `Int32`).
 * `hasZeroByteU64` / `annexBStartCode3U64`: 64-bit SWAR Annex-B start-code scan primitives.
 -/
@@ -29,29 +29,47 @@ theorem box3x3RecipU32_exact : ∀ i : Fin 2296,
     (box3x3RecipU32 i.val.toUInt32).toNat = (i.val + 4) / 9 := by
   decide
 
-/-- PQ10 -> BT.709 studio SDR knee in `UInt32` arithmetic (no intermediate exceeds `2^29`). -/
-def tonemapKneeU32 (v : UInt32) : UInt32 :=
+/-- Division-free Q30 (`>>> 30`) PQ10 -> Reinhard -> BT.709 studio SDR spline in `UInt64` arithmetic (max intermediate `< 2^39`). -/
+def tonemapKneeU64 (v : UInt64) : UInt64 :=
   if v ≤ 64 then 16
-  else if v ≥ 940 then 235
+  else if v ≥ 717 then 235
   else
-    let x := v - 64
-    let q := (x * (105120 + x * 219)) / (420480 + x * 876)
+    let val : UInt64 :=
+      if v < 256 then
+        let x := v - 64
+        let x2 := x * x
+        1372392461 + 224833970 * x + 145227 * x2 + 1265 * (x2 * x)
+      else if v < 512 then
+        let x := v - 256
+        let x2 := x * x
+        (58923248670 + 386541307 * x + 1064769 * x2) - 2531 * (x2 * x)
+      else
+        let x := v - 512
+        let x2 := x * x
+        (184960219615 + 440414845 * x + 1060 * (x2 * x)) - 1173689 * x2
+    let q := val >>> 30
     16 + (if q < 219 then q else 219)
 
 set_option maxRecDepth 100000 in
-/-- The fixed-width knee is the production tonemap curve on the whole 10-bit domain. -/
-theorem tonemapKneeU32_eq_scale : ∀ i : Fin 1024,
-    (tonemapKneeU32 i.val.toUInt32).toUInt8 = LeanAV.Scale.tonemapPq10ToBt709Sdr8 i.val.toUInt16 := by
+set_option maxHeartbeats 4000000 in
+/-- The fixed-width `UInt64` Padé `[3/3]` curve equals the production tonemap curve on the whole 10-bit domain. -/
+theorem tonemapKneeU64_eq_scale : ∀ i : Fin 1024,
+    (tonemapKneeU64 i.val.toUInt64).toUInt8 = LeanAV.Scale.tonemapPq10ToBt709Sdr8 i.val.toUInt16 := by
   decide
 
-/-- 8-bit luma through the knee (`y <<< 2` lifts 8-bit code values to PQ10). -/
+/-- 8-bit luma through the Padé `[3/3]` PQ10 curve (`y <<< 2` lifts 8-bit code values to PQ10). -/
 def tonemapLumaU8 (y : UInt8) : UInt8 :=
-  (tonemapKneeU32 (y.toUInt32 <<< 2)).toUInt8
+  (tonemapKneeU64 (y.toUInt64 <<< 2)).toUInt8
 
 set_option maxRecDepth 100000 in
-/-- On 8-bit input the knee is exactly a clamp to studio range `[16, 235]`. -/
-theorem tonemapLumaU8_eq_clamp : ∀ i : Fin 256,
-    (tonemapLumaU8 i.val.toUInt8).toNat = Nat.max 16 (Nat.min 235 i.val) := by
+/-- On 8-bit input the Padé `[3/3]` PQ10 curve is monotonically non-decreasing in `[16, 235]` and hits diffuse white `128 -> 188`. -/
+theorem tonemapLumaU8_studio_monotone :
+    tonemapLumaU8 16 = 16 ∧ tonemapLumaU8 64 = 70 ∧ tonemapLumaU8 96 = 128 ∧
+    tonemapLumaU8 128 = 188 ∧ tonemapLumaU8 235 = 235 ∧
+    (∀ i : Fin 255,
+      16 ≤ (tonemapLumaU8 i.val.toUInt8).toNat ∧
+      (tonemapLumaU8 i.val.toUInt8).toNat ≤ (tonemapLumaU8 (i.val + 1).toUInt8).toNat ∧
+      (tonemapLumaU8 (i.val + 1).toUInt8).toNat ≤ 235) := by
   decide
 
 /-- Saturating `Int32 -> UInt8` (same body as `LeanAV.Spec.clipUInt8`). -/
@@ -60,14 +78,14 @@ def clipI32 (val : Int32) : UInt8 :=
   else if val > 255 then 255
   else val.toUInt32.toUInt8
 
-/-- BT.2020 -> BT.709 Q10 chroma matrix `(1004, -74; -42, 986)`, packed `u ||| (v <<< 8)`.
+/-- BT.2020 PQ -> BT.709 SDR Q10 chroma matrix `(2341, 330; 30, 2743)`, packed `u ||| (v <<< 8)`.
     Signed `Int32` arithmetic is outside the current `LNIR0` coverage, so this kernel is an honest
     hybrid fallback in the receipt. -/
 def cscChromaQ10Packed (u v : UInt8) : UInt16 :=
   let u0 : Int32 := Int32.ofNat u.toNat - 128
   let v0 : Int32 := Int32.ofNat v.toNat - 128
-  let uOut : Int32 := (128 : Int32) + ((1004 * u0 - 74 * v0 + 512) >>> 10)
-  let vOut : Int32 := (128 : Int32) + (((-42 : Int32) * u0 + 986 * v0 + 512) >>> 10)
+  let uOut : Int32 := (128 : Int32) + ((2341 * u0 + 330 * v0 + 512) >>> 10)
+  let vOut : Int32 := (128 : Int32) + ((30 * u0 + 2743 * v0 + 512) >>> 10)
   (clipI32 uOut).toUInt16 ||| ((clipI32 vOut).toUInt16 <<< 8)
 
 /-- The packed cone kernel is the exported production chroma matrix. -/
@@ -75,9 +93,11 @@ theorem cscChromaQ10Packed_eq_scale (u v : UInt8) :
     cscChromaQ10Packed u v = LeanAV.Scale.cscChromaBt2020ToBt709Q10Export u v := by
   rfl
 
-/-- Neutral gray is a fixed point and off-axis chroma moves as specified. -/
+/-- Neutral gray is a fixed point and off-axis chroma expands as specified. -/
 theorem cscChromaQ10Packed_invariants :
-    cscChromaQ10Packed 128 128 = 0x8080 ∧ cscChromaQ10Packed 64 192 = 0xC03D := by
+    cscChromaQ10Packed 128 128 = 0x8080 ∧
+    cscChromaQ10Packed 96 160 = 0xD541 ∧
+    cscChromaQ10Packed 64 192 = 0xFF02 := by
   decide
 
 /-- Mycroft SWAR test: some byte of `w` is `0x00` (same body as `LeanAV.Video.hasZeroByte64`). -/

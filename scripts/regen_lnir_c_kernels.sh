@@ -53,7 +53,8 @@ expected = gen.gen_all_outer_shells().strip()
 for arch in ("x86_64", "arm64"):
     txt = (root / "c" / f"leanav_lnir_{arch}.ll").read_text()
     start = "define weak_odr dso_local void @lean_native_swscale_down2x2_u8("
-    end = "; LNIRDecl: swscale_luma_gain_bias_simd" if arch == "x86_64" else "define weak_odr dso_local i8 @leansys_select_isa("
+    isa_end = "define weak_odr dso_local i8 @leansys_select_isa("
+    end = isa_end if (arch == "arm64" and isa_end in txt) else "; LNIRDecl: swscale_luma_gain_bias_simd"
     i0, i1 = txt.find(start), txt.find(end)
     assert i0 >= 0 and i1 > i0, f"missing markers in {arch}"
     actual = txt[i0:i1].strip()

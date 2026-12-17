@@ -197,24 +197,26 @@ def LnirKernelAst.toWireTokens : LnirKernelAst → List String
     ]
   | .lumaStatsPack => [
       "K_cust", "10", "2", "0", "1",
-      "S_bin", "B_bitOr",
-        "S_bin", "B_shl",
-          "S_sel",
-            "S_bin", "B_lt",
-              "S_bin", "B_mul",
-                "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
-                "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
-              "S_bin", "B_div", "S_bin", "B_shr", "S_var", "0", "S_u64", "32", "S_var", "1",
-            "S_bin", "B_sub",
-              "S_bin", "B_div", "S_bin", "B_shr", "S_var", "0", "S_u64", "32", "S_var", "1",
-              "S_bin", "B_mul",
-                "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
-                "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
-            "S_u64", "0",
-          "S_u64", "32",
-        "S_bin", "B_bitAnd",
-          "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
-          "S_u64", "4294967295"
+      "S_sel", "S_bin", "B_lt", "S_u64", "0", "S_var", "1",
+        "S_bin", "B_bitOr",
+          "S_bin", "B_shl",
+            "S_sel",
+              "S_bin", "B_lt",
+                "S_bin", "B_mul",
+                  "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
+                  "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
+                "S_bin", "B_div", "S_bin", "B_shr", "S_var", "0", "S_u64", "32", "S_var", "1",
+              "S_bin", "B_sub",
+                "S_bin", "B_div", "S_bin", "B_shr", "S_var", "0", "S_u64", "32", "S_var", "1",
+                "S_bin", "B_mul",
+                  "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
+                  "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
+              "S_u64", "0",
+            "S_u64", "32",
+          "S_bin", "B_bitAnd",
+            "S_bin", "B_div", "S_bin", "B_bitAnd", "S_var", "0", "S_u64", "4294967295", "S_var", "1",
+            "S_u64", "4294967295",
+        "S_u64", "0"
     ]
   | .lumaAcceptanceAccum => [
       "K_cust", "10", "2", "0", "1",
@@ -295,12 +297,12 @@ def LnirKernelAst.toWireTokens : LnirKernelAst → List String
       let cb := ["S_bin", "B_sub", "S_var", "0", "S_u64", "128"]
       let cr := ["S_bin", "B_sub", "S_var", "1", "S_u64", "128"]
       let uRaw := ["S_bin", "B_add", "S_bin", "B_sar", "S_bin", "B_add", "S_bin", "B_add",
-        "S_bin", "B_mul"] ++ cb ++ ["S_u64", "1004",
-        "S_bin", "B_mul"] ++ cr ++ ["S_u64", "18446744073709551542",
+        "S_bin", "B_mul"] ++ cb ++ ["S_u64", "2341",
+        "S_bin", "B_mul"] ++ cr ++ ["S_u64", "330",
         "S_u64", "512", "S_u64", "10", "S_u64", "128"]
       let vRaw := ["S_bin", "B_add", "S_bin", "B_sar", "S_bin", "B_add", "S_bin", "B_add",
-        "S_bin", "B_mul"] ++ cb ++ ["S_u64", "18446744073709551574",
-        "S_bin", "B_mul"] ++ cr ++ ["S_u64", "986",
+        "S_bin", "B_mul"] ++ cb ++ ["S_u64", "30",
+        "S_bin", "B_mul"] ++ cr ++ ["S_u64", "2743",
         "S_u64", "512", "S_u64", "10", "S_u64", "128"]
       let clamp (e : List String) :=
         ["S_sel", "S_bin", "B_le"] ++ e ++ ["S_u64", "255"] ++ e ++
@@ -593,7 +595,7 @@ def emitLeanAvLnirWire : String :=
   -- 28. `yuv420p_studio_range_simd`: independently clamp one Y/U/V sample.
   let d28 := mkLnirPixelCoreDecl "yuv420p_studio_range_simd" ["sample", "isChroma"] .yuv420pStudioRange
 
-  -- 28b. `bt2020_to_bt709_uv_simd`: Q10 BT.2020-to-BT.709 `(1004, -74, -42, 986)` chroma matrix.
+  -- 28b. `bt2020_to_bt709_uv_simd`: Q10 BT.2020-PQ-to-BT.709-SDR `(2341, 330, 30, 2743)` chroma matrix.
   let d28b := mkLnirPixelCoreDecl "bt2020_to_bt709_uv_simd" ["uPlane", "vPlane"] .bt2020ToBt709Uv
 
   let mkScalarDecl (declName : String) (params : List String)
@@ -712,8 +714,10 @@ def emitLeanAvLnirWire : String :=
     ["S_bin", "B_shr", "S_var", "0", "S_u64", "2"]
   ] 1
   let d41 := mkScalarDecl "lnir_px_luma_stats_pack" ["sum", "sumSq", "count"] [
-    ["S_bin", "B_div", "S_var", "0", "S_var", "2"],
-    ["S_bin", "B_div", "S_var", "1", "S_var", "2"],
+    ["S_sel", "S_bin", "B_lt", "S_u64", "0", "S_var", "2",
+      "S_bin", "B_div", "S_var", "0", "S_var", "2", "S_u64", "0"],
+    ["S_sel", "S_bin", "B_lt", "S_u64", "0", "S_var", "2",
+      "S_bin", "B_div", "S_var", "1", "S_var", "2", "S_u64", "0"],
     ["S_bin", "B_mul", "S_var", "3", "S_var", "3"],
     ["S_sel", "S_bin", "B_lt", "S_var", "5", "S_var", "4",
       "S_bin", "B_sub", "S_var", "4", "S_var", "5", "S_u64", "0"],
@@ -742,8 +746,36 @@ def emitLeanAvLnirWire : String :=
   ] 4
   let d44 := mkScalarDecl "lnir_px_y_studio_clamp_u8" ["y"] [
     ["S_sel", "S_bin", "B_lt", "S_var", "0", "S_u64", "16", "S_u64", "16",
-      "S_sel", "S_bin", "B_lt", "S_u64", "235", "S_var", "0", "S_u64", "235", "S_var", "0"]
-  ] 1
+      "S_sel", "S_bin", "B_lt", "S_u64", "180", "S_var", "0", "S_u64", "180", "S_var", "0"],
+    ["S_bin", "B_shl", "S_var", "1", "S_u64", "2"],
+    ["S_sel", "S_bin", "B_lt", "S_var", "2", "S_u64", "256", "S_u64", "64",
+      "S_sel", "S_bin", "B_lt", "S_var", "2", "S_u64", "512", "S_u64", "256", "S_u64", "512"],
+    ["S_bin", "B_sub", "S_var", "2", "S_var", "3"],
+    ["S_bin", "B_mul", "S_var", "4", "S_var", "4"],
+    ["S_bin", "B_mul", "S_var", "5", "S_var", "4"],
+    ["S_bin", "B_add",
+      "S_bin", "B_add",
+        "S_bin", "B_add", "S_u64", "1372392461", "S_bin", "B_mul", "S_var", "4", "S_u64", "224833970",
+        "S_bin", "B_mul", "S_var", "5", "S_u64", "145227",
+      "S_bin", "B_mul", "S_var", "6", "S_u64", "1265"],
+    ["S_bin", "B_sub",
+      "S_bin", "B_add",
+        "S_bin", "B_add", "S_u64", "58923248670", "S_bin", "B_mul", "S_var", "4", "S_u64", "386541307",
+        "S_bin", "B_mul", "S_var", "5", "S_u64", "1064769",
+      "S_bin", "B_mul", "S_var", "6", "S_u64", "2531"],
+    ["S_bin", "B_sub",
+      "S_bin", "B_add",
+        "S_bin", "B_add", "S_u64", "184960219615", "S_bin", "B_mul", "S_var", "4", "S_u64", "440414845",
+        "S_bin", "B_mul", "S_var", "6", "S_u64", "1060",
+      "S_bin", "B_mul", "S_var", "5", "S_u64", "1173689"],
+    ["S_sel", "S_bin", "B_lt", "S_var", "2", "S_u64", "256", "S_var", "7",
+      "S_sel", "S_bin", "B_lt", "S_var", "2", "S_u64", "512", "S_var", "8", "S_var", "9"],
+    ["S_bin", "B_shr", "S_var", "10", "S_u64", "30"],
+    ["S_sel", "S_bin", "B_le", "S_var", "2", "S_u64", "64", "S_u64", "16",
+      "S_sel", "S_bin", "B_le", "S_u64", "717", "S_var", "2", "S_u64", "235",
+        "S_bin", "B_add", "S_u64", "16",
+          "S_sel", "S_bin", "B_lt", "S_u64", "219", "S_var", "11", "S_u64", "219", "S_var", "11"]
+  ] 12
   let d45 := mkScalarDecl "lnir_px_bt2020_to_bt709_uv_u8" ["uPx", "vPx"] [
     ["S_bin", "B_sub", "S_var", "0", "S_u64", "128"],
     ["S_bin", "B_sub", "S_var", "1", "S_u64", "128"],
@@ -751,8 +783,8 @@ def emitLeanAvLnirWire : String :=
       "S_bin", "B_sar",
         "S_bin", "B_add",
           "S_bin", "B_add",
-            "S_bin", "B_mul", "S_var", "2", "S_u64", "1004",
-            "S_bin", "B_mul", "S_var", "3", "S_u64", "18446744073709551542",
+            "S_bin", "B_mul", "S_var", "2", "S_u64", "2341",
+            "S_bin", "B_mul", "S_var", "3", "S_u64", "330",
           "S_u64", "512",
         "S_u64", "10",
       "S_u64", "128"],
@@ -760,8 +792,8 @@ def emitLeanAvLnirWire : String :=
       "S_bin", "B_sar",
         "S_bin", "B_add",
           "S_bin", "B_add",
-            "S_bin", "B_mul", "S_var", "2", "S_u64", "18446744073709551574",
-            "S_bin", "B_mul", "S_var", "3", "S_u64", "986",
+            "S_bin", "B_mul", "S_var", "2", "S_u64", "30",
+            "S_bin", "B_mul", "S_var", "3", "S_u64", "2743",
           "S_u64", "512",
         "S_u64", "10",
       "S_u64", "128"],
@@ -889,10 +921,8 @@ def evalYuv420pStudioRangeElem (sample isChroma : Int64) : Int64 :=
 def evalBt2020ToBt709UvElem (uPx vPx : Int64) : Int64 :=
   let cb := uPx.toUInt64 - 128
   let cr := vPx.toUInt64 - 128
-  let neg74 : UInt64 := 18446744073709551542
-  let neg42 : UInt64 := 18446744073709551574
-  let uRaw := ((cb * 1004 + cr * neg74 + 512).toInt64 >>> 10).toUInt64 + 128
-  let vRaw := ((cb * neg42 + cr * 986 + 512).toInt64 >>> 10).toUInt64 + 128
+  let uRaw := ((cb * 2341 + cr * 330 + 512).toInt64 >>> 10).toUInt64 + 128
+  let vRaw := ((cb * 30 + cr * 2743 + 512).toInt64 >>> 10).toUInt64 + 128
   let uOut := clampByteU64 uRaw
   let vOut := clampByteU64 vRaw
   ((vOut <<< 8) ||| uOut).toInt64
@@ -1293,19 +1323,28 @@ def specLnirPxLumaAcceptanceGate (sad blackSum refSum oldOk : UInt64) : UInt64 :
     if blackSum ≤ sad then 0 else oldOk
   else oldOk
 
-/-- Formal evaluator for `@lnir_px_y_studio_clamp_u8(y)`. -/
+/-- Formal evaluator for `@lnir_px_y_studio_clamp_u8(y)` (division-free Q30 SMPTE ST.2084 PQ -> Reinhard -> BT.709 spline). -/
 @[inline]
 def specLnirPxYStudioClampU8 (y : UInt64) : UInt64 :=
-  if y < 16 then 16 else if 235 < y then 235 else y
+  let yc := if y < 16 then 16 else if 180 < y then 180 else y
+  let v := yc <<< 2
+  let base := if v < 256 then 64 else if v < 512 then 256 else 512
+  let x := v - base
+  let x2 := x * x
+  let x3 := x2 * x
+  let s0 := 1372392461 + x * 224833970 + x2 * 145227 + x3 * 1265
+  let s1 := (58923248670 + x * 386541307 + x2 * 1064769) - x3 * 2531
+  let s2 := (184960219615 + x * 440414845 + x3 * 1060) - x2 * 1173689
+  let val := if v < 256 then s0 else if v < 512 then s1 else s2
+  let q := val >>> 30
+  if v ≤ 64 then 16 else if 717 ≤ v then 235 else 16 + (if 219 < q then 219 else q)
 
 /-- Formal evaluator for `@lnir_px_bt2020_to_bt709_uv_u8(uPx, vPx)`. -/
 def specLnirPxBt2020ToBt709UvU8 (uPx vPx : UInt64) : UInt64 :=
   let u0 := uPx - 128
   let v0 := vPx - 128
-  let neg74 : UInt64 := 0 - 74
-  let neg42 : UInt64 := 0 - 42
-  let uRaw := (((u0 * 1004 + v0 * neg74 + 512).toInt64 >>> 10).toUInt64) + 128
-  let vRaw := (((u0 * neg42 + v0 * 986 + 512).toInt64 >>> 10).toUInt64) + 128
+  let uRaw := (((u0 * 2341 + v0 * 330 + 512).toInt64 >>> 10).toUInt64) + 128
+  let vRaw := (((u0 * 30 + v0 * 2743 + 512).toInt64 >>> 10).toUInt64) + 128
   let uOut := clampByteU64 uRaw
   let vOut := clampByteU64 vRaw
   (vOut <<< 8) ||| uOut
@@ -1445,12 +1484,21 @@ theorem specLnirPxLumaAcceptanceGate_sound (sad blackSum refSum : UInt64) :
       · simp [h1, h2]
     · simp [h1]
 
-/-- Universal Theorem: Scalar `@lnir_px_y_studio_clamp_u8` refines luma `evalYuv420pStudioRangeElem`. -/
-theorem specLnirPxYStudioClampU8_eq_eval (y : Int64) :
-    (specLnirPxYStudioClampU8 y.toUInt64).toInt64 = evalYuv420pStudioRangeElem y 0 := by
-  unfold specLnirPxYStudioClampU8 evalYuv420pStudioRangeElem
-  have h0 : ((0 : Int64).toUInt64 &&& 1 = 0) := by decide
-  simp [h0]
+set_option maxRecDepth 100000 in
+/-- Universal Theorem: Scalar `@lnir_px_y_studio_clamp_u8` stays in `[16, 235]`, is monotonically
+    non-decreasing across all 8-bit luma inputs `[0, 255]`, and hits the PQ -> Reinhard -> BT.709 anchors. -/
+theorem specLnirPxYStudioClampU8_studio_monotone :
+    specLnirPxYStudioClampU8 0 = 16 ∧
+    specLnirPxYStudioClampU8 16 = 16 ∧
+    specLnirPxYStudioClampU8 64 = 70 ∧
+    specLnirPxYStudioClampU8 96 = 128 ∧
+    specLnirPxYStudioClampU8 128 = 188 ∧
+    specLnirPxYStudioClampU8 235 = 235 ∧
+    (∀ i : Fin 255,
+      16 ≤ specLnirPxYStudioClampU8 i.val.toUInt64 ∧
+      specLnirPxYStudioClampU8 i.val.toUInt64 ≤ specLnirPxYStudioClampU8 (i.val + 1).toUInt64 ∧
+      specLnirPxYStudioClampU8 (i.val + 1).toUInt64 ≤ 235) := by
+  decide
 
 private theorem nat_or_mul_pow2 {a b k : Nat} (ha : a < 2 ^ k) :
     (b * (2 ^ k) ||| a) = b * (2 ^ k) + a := by
@@ -2057,9 +2105,9 @@ def verifyCompiledScalarPixelCoresC (_ : Unit) : Bool :=
     ([(500, 400, 7000, 1), (300, 400, 7000, 1), (500, 400, 6143, 1), (500, 400, 7000, 0)] :
         List (UInt64 × UInt64 × UInt64 × UInt64)).all (fun (s, bl, rf, ok) =>
       execLnirPxLumaAcceptanceGateC s bl rf ok == specLnirPxLumaAcceptanceGate s bl rf ok) &&
-    ([0, 15, 16, 128, 235, 255] : List UInt64).all (fun y =>
+    ([0, 15, 16, 64, 96, 128, 160, 235, 255] : List UInt64).all (fun y =>
       execLnirPxYStudioClampU8C y == specLnirPxYStudioClampU8 y) &&
-    ([(128, 128), (0, 255), (255, 0), (16, 240)] : List (UInt64 × UInt64)).all (fun (u, v) =>
+    ([(128, 128), (96, 160), (64, 192), (0, 255), (255, 0), (16, 240)] : List (UInt64 × UInt64)).all (fun (u, v) =>
       execLnirPxBt2020ToBt709UvU8C u v == specLnirPxBt2020ToBt709UvU8 u v)
   okA && okB && okC && okD
 

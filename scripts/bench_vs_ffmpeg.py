@@ -43,6 +43,7 @@ DST_W, DST_H = 1920, 1080
 
 LFFMPEG_HDR_VF = "scale=1920:1080,tonemap=reinhard,colorspace=bt709"
 LFFMPEG_SCALE_VF = "scale=1920:1080"
+FFMPEG_SCALE_AREA_VF = "scale=1920:1080:flags=area"
 # YUV4MPEG2 carries no transfer or primaries, so `setparams` tags the decoded frames as
 # BT.2020 PQ (metadata only, no pixel pass) before the standard zimg HDR-to-SDR chain.
 FFMPEG_HDR_VF = (
@@ -53,6 +54,7 @@ FFMPEG_HDR_VF = (
     "zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
 )
 FFMPEG_SCALE_VF = "scale=1920:1080"
+FFMPEG_SCALE_AREA_VF = "scale=1920:1080:flags=area"
 
 
 # ---------------------------------------------------------------------------
@@ -154,7 +156,7 @@ def parse_y4m(path: Path) -> dict:
     }
 
 
-def y_psnr(a: dict, b: dict) -> float | None:
+def y_psnr(a: dict, b: dict) -> float | str | None:
     """Luma PSNR of frame 0 between two equal-geometry parsed outputs (sampled every 7th pixel)."""
     if a["width"] != b["width"] or a["height"] != b["height"] or not a["_offsets"] or not b["_offsets"]:
         return None
@@ -162,7 +164,7 @@ def y_psnr(a: dict, b: dict) -> float | None:
     ya = a["_data"][a["_offsets"][0]:a["_offsets"][0] + n:7]
     yb = b["_data"][b["_offsets"][0]:b["_offsets"][0] + n:7]
     mse = sum((x - y) * (x - y) for x, y in zip(ya, yb)) / max(1, len(ya))
-    return round(10 * math.log10(255 * 255 / mse), 2) if mse > 0 else float("inf")
+    return round(10 * math.log10(255 * 255 / mse), 2) if mse > 0 else "Infinity"
 
 
 def ffprobe_check(ffprobe: str | None, path: Path) -> dict | None:
@@ -376,7 +378,9 @@ def main() -> int:
     ap.add_argument("--warmups", type=int, default=2)
     ap.add_argument("--tmpdir", default=os.environ.get("TMPDIR", "/tmp"))
     ap.add_argument("--json-out", default=str(DEFAULT_JSON))
-    ap.add_argument("--suites", default="4k_hdr_to_1080p_sdr_y4m,4k_to_1080p_scale_y4m")
+    ap.add_argument("--suites", default="4k_hdr_to_1080p_sdr_y4m,4k_to_1080p_scale_y4m,4k_to_1080p_scale_area_y4m")
+    ap.add_argument("--ffmpeg-threads", type=int, default=1,
+                    help="thread cap passed to ffmpeg (-threads/-filter_threads/-filter_complex_threads); 0 for ffmpeg default")
     ap.add_argument("--label", default="local", help="free-form host label stored in the receipt")
     args = ap.parse_args()
 
@@ -416,13 +420,19 @@ def main() -> int:
                     lvf, fvf = LFFMPEG_HDR_VF, FFMPEG_HDR_VF
                 elif suite == "4k_to_1080p_scale_y4m":
                     lvf, fvf = LFFMPEG_SCALE_VF, FFMPEG_SCALE_VF
+                elif suite == "4k_to_1080p_scale_area_y4m":
+                    lvf, fvf = LFFMPEG_SCALE_VF, FFMPEG_SCALE_AREA_VF
                 else:
                     ap.error(f"unknown suite {suite}")
                 a_out = work / f"{suite}_lffmpeg.y4m"
                 b_out = work / f"{suite}_ffmpeg.y4m"
                 a_cmd = [str(lffmpeg), "-y", "-i", str(src), "-vf", lvf, str(a_out)]
+                t_flags = (["-threads", str(args.ffmpeg_threads),
+                            "-filter_threads", str(args.ffmpeg_threads),
+                            "-filter_complex_threads", str(args.ffmpeg_threads)]
+                           if args.ffmpeg_threads > 0 else [])
                 b_cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                         "-i", str(src), "-vf", fvf, str(b_out)]
+                         *t_flags, "-i", str(src), *t_flags, "-vf", fvf, str(b_out)]
                 results.append(run_suite(suite, a_cmd, b_cmd, a_out, b_out, args, ffprobe))
         finally:
             for p in work.glob("*.y4m*"):
@@ -436,6 +446,8 @@ def main() -> int:
             "pairs": args.runs,
             "warmups": args.warmups,
             "interleave": "even pairs run lffmpeg then ffmpeg; odd pairs run ffmpeg then lffmpeg",
+            "ffmpeg_threads": args.ffmpeg_threads if args.ffmpeg_threads > 0 else "auto",
+            "lffmpeg_threads": 1,
             "lffmpeg_env": {"PATH": "/nonexistent"},
             "staging_dir": str(tmp_root),
             "fixture": {

@@ -70,10 +70,28 @@ class PixelFiltersIR(unittest.TestCase):
         src = bytes(y + u + v)
         def clip(n):
             return max(0, min(255, n))
-        expected_y = bytes(max(16, min(235, b)) if flags & 2 else b for b in y)
-        expected_u = bytes(clip(128 + ((1004 * (a - 128) - 74 * (b - 128) + 512) >> 10))
+
+        def tonemap_pq_u8(b):
+            v = b << 2
+            if v <= 64:
+                return 16
+            if v >= 717:
+                return 235
+            if v < 256:
+                x = v - 64
+                val = 1372392461 + 224833970 * x + 145227 * x * x + 1265 * x * x * x
+            elif v < 512:
+                x = v - 256
+                val = (58923248670 + 386541307 * x + 1064769 * x * x) - 2531 * x * x * x
+            else:
+                x = v - 512
+                val = (184960219615 + 440414845 * x + 1060 * x * x * x) - 1173689 * x * x
+            return 16 + min(219, val >> 30)
+
+        expected_y = bytes(tonemap_pq_u8(b) if flags & 2 else b for b in y)
+        expected_u = bytes(clip(128 + ((2341 * (a - 128) + 330 * (b - 128) + 512) >> 10))
                            if flags & 1 else a for a, b in zip(u, v))
-        expected_v = bytes(clip(128 + ((-42 * (a - 128) + 986 * (b - 128) + 512) >> 10))
+        expected_v = bytes(clip(128 + ((30 * (a - 128) + 2743 * (b - 128) + 512) >> 10))
                            if flags & 1 else b for a, b in zip(u, v))
         array = ctypes.c_ubyte * (len(src) + 34)
         sb = array(*([0xA5] * 17 + list(src) + [0xA5] * 17))

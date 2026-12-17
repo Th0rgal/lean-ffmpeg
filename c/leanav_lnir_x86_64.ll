@@ -6,8 +6,6 @@ target triple = "x86_64-unknown-linux-gnu"
 ; --- LeanNative Runtime Intrinsics & C ABI Entrypoints ---
 declare i1 @llvm.expect.i1(i1, i1) #2
 declare <2 x i64> @llvm.x86.pclmulqdq(<2 x i64>, <2 x i64>, i8 immarg) #2
-declare { i64, i1 } @llvm.uadd.with.overflow.i64(i64, i64) #2
-declare { i64, i1 } @llvm.usub.with.overflow.i64(i64, i64) #2
 declare { i256, i1 } @llvm.uadd.with.overflow.i256(i256, i256) #2
 declare { i256, i1 } @llvm.usub.with.overflow.i256(i256, i256) #2
 declare { i256, i1 } @llvm.umul.with.overflow.i256(i256, i256) #2
@@ -19,122 +17,6 @@ declare i64 @lean_native_trm_matryoshka_parity_u64(i64)
 declare noalias ptr @malloc(i64 noundef)
 declare void @free(ptr noundef)
 declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias nocapture readonly, i64, i1 immarg)
-
-define weak_odr dso_local { i256, i1 } @lean_native_u256_uadd_limbs(i256 %a, i256 %b) #0 {
-entry:
-  %a0 = trunc i256 %a to i64
-  %b0 = trunc i256 %b to i64
-  %as1 = lshr i256 %a, 64
-  %a1 = trunc i256 %as1 to i64
-  %bs1 = lshr i256 %b, 64
-  %b1 = trunc i256 %bs1 to i64
-  %as2 = lshr i256 %a, 128
-  %a2 = trunc i256 %as2 to i64
-  %bs2 = lshr i256 %b, 128
-  %b2 = trunc i256 %bs2 to i64
-  %as3 = lshr i256 %a, 192
-  %a3 = trunc i256 %as3 to i64
-  %bs3 = lshr i256 %b, 192
-  %b3 = trunc i256 %bs3 to i64
-  %s0 = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %a0, i64 %b0)
-  %r0 = extractvalue { i64, i1 } %s0, 0
-  %c0 = extractvalue { i64, i1 } %s0, 1
-  %s1a = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %a1, i64 %b1)
-  %r1a = extractvalue { i64, i1 } %s1a, 0
-  %c1a = extractvalue { i64, i1 } %s1a, 1
-  %c0z = zext i1 %c0 to i64
-  %s1b = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %r1a, i64 %c0z)
-  %r1 = extractvalue { i64, i1 } %s1b, 0
-  %c1b = extractvalue { i64, i1 } %s1b, 1
-  %c1 = or i1 %c1a, %c1b
-  %s2a = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %a2, i64 %b2)
-  %r2a = extractvalue { i64, i1 } %s2a, 0
-  %c2a = extractvalue { i64, i1 } %s2a, 1
-  %c1z = zext i1 %c1 to i64
-  %s2b = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %r2a, i64 %c1z)
-  %r2 = extractvalue { i64, i1 } %s2b, 0
-  %c2b = extractvalue { i64, i1 } %s2b, 1
-  %c2 = or i1 %c2a, %c2b
-  %s3a = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %a3, i64 %b3)
-  %r3a = extractvalue { i64, i1 } %s3a, 0
-  %c3a = extractvalue { i64, i1 } %s3a, 1
-  %c2z = zext i1 %c2 to i64
-  %s3b = call { i64, i1 } @llvm.uadd.with.overflow.i64(i64 %r3a, i64 %c2z)
-  %r3 = extractvalue { i64, i1 } %s3b, 0
-  %c3b = extractvalue { i64, i1 } %s3b, 1
-  %c3 = or i1 %c3a, %c3b
-  %w0 = zext i64 %r0 to i256
-  %w1 = zext i64 %r1 to i256
-  %w1s = shl i256 %w1, 64
-  %w2 = zext i64 %r2 to i256
-  %w2s = shl i256 %w2, 128
-  %w3 = zext i64 %r3 to i256
-  %w3s = shl i256 %w3, 192
-  %o01 = or i256 %w0, %w1s
-  %o23 = or i256 %w2s, %w3s
-  %res = or i256 %o01, %o23
-  %p0 = insertvalue { i256, i1 } poison, i256 %res, 0
-  %p1 = insertvalue { i256, i1 } %p0, i1 %c3, 1
-  ret { i256, i1 } %p1
-}
-
-define weak_odr dso_local { i256, i1 } @lean_native_u256_usub_limbs(i256 %a, i256 %b) #0 {
-entry:
-  %a0 = trunc i256 %a to i64
-  %b0 = trunc i256 %b to i64
-  %as1 = lshr i256 %a, 64
-  %a1 = trunc i256 %as1 to i64
-  %bs1 = lshr i256 %b, 64
-  %b1 = trunc i256 %bs1 to i64
-  %as2 = lshr i256 %a, 128
-  %a2 = trunc i256 %as2 to i64
-  %bs2 = lshr i256 %b, 128
-  %b2 = trunc i256 %bs2 to i64
-  %as3 = lshr i256 %a, 192
-  %a3 = trunc i256 %as3 to i64
-  %bs3 = lshr i256 %b, 192
-  %b3 = trunc i256 %bs3 to i64
-  %s0 = call { i64, i1 } @llvm.usub.with.overflow.i64(i64 %a0, i64 %b0)
-  %r0 = extractvalue { i64, i1 } %s0, 0
-  %c0 = extractvalue { i64, i1 } %s0, 1
-  %s1a = call { i64, i1 } @llvm.usub.with.overflow.i64(i64 %a1, i64 %b1)
-  %r1a = extractvalue { i64, i1 } %s1a, 0
-  %c1a = extractvalue { i64, i1 } %s1a, 1
-  %c0z = zext i1 %c0 to i64
-  %s1b = call { i64, i1 } @llvm.usub.with.overflow.i64(i64 %r1a, i64 %c0z)
-  %r1 = extractvalue { i64, i1 } %s1b, 0
-  %c1b = extractvalue { i64, i1 } %s1b, 1
-  %c1 = or i1 %c1a, %c1b
-  %s2a = call { i64, i1 } @llvm.usub.with.overflow.i64(i64 %a2, i64 %b2)
-  %r2a = extractvalue { i64, i1 } %s2a, 0
-  %c2a = extractvalue { i64, i1 } %s2a, 1
-  %c1z = zext i1 %c1 to i64
-  %s2b = call { i64, i1 } @llvm.usub.with.overflow.i64(i64 %r2a, i64 %c1z)
-  %r2 = extractvalue { i64, i1 } %s2b, 0
-  %c2b = extractvalue { i64, i1 } %s2b, 1
-  %c2 = or i1 %c2a, %c2b
-  %s3a = call { i64, i1 } @llvm.usub.with.overflow.i64(i64 %a3, i64 %b3)
-  %r3a = extractvalue { i64, i1 } %s3a, 0
-  %c3a = extractvalue { i64, i1 } %s3a, 1
-  %c2z = zext i1 %c2 to i64
-  %s3b = call { i64, i1 } @llvm.usub.with.overflow.i64(i64 %r3a, i64 %c2z)
-  %r3 = extractvalue { i64, i1 } %s3b, 0
-  %c3b = extractvalue { i64, i1 } %s3b, 1
-  %c3 = or i1 %c3a, %c3b
-  %w0 = zext i64 %r0 to i256
-  %w1 = zext i64 %r1 to i256
-  %w1s = shl i256 %w1, 64
-  %w2 = zext i64 %r2 to i256
-  %w2s = shl i256 %w2, 128
-  %w3 = zext i64 %r3 to i256
-  %w3s = shl i256 %w3, 192
-  %o01 = or i256 %w0, %w1s
-  %o23 = or i256 %w2s, %w3s
-  %res = or i256 %o01, %o23
-  %p0 = insertvalue { i256, i1 } poison, i256 %res, 0
-  %p1 = insertvalue { i256, i1 } %p0, i1 %c3, 1
-  ret { i256, i1 } %p1
-}
 
 define weak_odr dso_local void @lean_native_inc(ptr %obj, i64 %count) #0 {
 entry:
@@ -151,7 +33,8 @@ upd:
   br i1 %is_pos, label %do_inc, label %done
 do_inc:
   %c32 = trunc i64 %count to i32
-  %rc_prev = atomicrmw add ptr %obj, i32 %c32 monotonic, align 4
+  %rc_next = add nsw i32 %rc, %c32
+  store i32 %rc_next, ptr %obj, align 4
   br label %done
 done:
   ret void
@@ -172,7 +55,8 @@ upd:
   br i1 %is_pos, label %do_dec, label %done
 do_dec:
   %c32 = trunc i64 %count to i32
-  %rc_prev = atomicrmw sub ptr %obj, i32 %c32 acq_rel, align 4
+  %rc_next = sub nsw i32 %rc, %c32
+  store i32 %rc_next, ptr %obj, align 4
   br label %done
 done:
   ret void
@@ -215,35 +99,8 @@ clone:
   %gt1 = icmp sgt i32 %rc, 1
   br i1 %gt1, label %dec_old, label %done_clone
 dec_old:
-  %rc_prev = atomicrmw sub ptr %arr, i32 1 acq_rel, align 4
-  br label %done_clone
-done_clone:
-  ret ptr %new_arr
-}
-
-define weak_odr dso_local ptr @lean_native_ensure_exclusive_uninit(ptr %arr) #0 {
-entry:
-  %is_null = icmp eq ptr %arr, null
-  br i1 %is_null, label %ret_same, label %chk_rc
-chk_rc:
-  %rc = load i32, ptr %arr, align 4
-  %is_excl = icmp eq i32 %rc, 1
-  %exp = call i1 @llvm.expect.i1(i1 %is_excl, i1 true)
-  br i1 %exp, label %ret_same, label %clone
-ret_same:
-  ret ptr %arr
-clone:
-  %sz_ptr = getelementptr inbounds i64, ptr %arr, i64 1
-  %sz = load i64, ptr %sz_ptr, align 8
-  %bytes_data = shl i64 %sz, 3
-  %total_bytes = add i64 %bytes_data, 24
-  %new_arr = call noalias ptr @malloc(i64 %total_bytes)
-  call void @llvm.memcpy.p0.p0.i64(ptr align 8 %new_arr, ptr align 8 %arr, i64 24, i1 false)
-  store i32 1, ptr %new_arr, align 4
-  %gt1 = icmp sgt i32 %rc, 1
-  br i1 %gt1, label %dec_old, label %done_clone
-dec_old:
-  %rc_prev = atomicrmw sub ptr %arr, i32 1 acq_rel, align 4
+  %rc_dec = sub nsw i32 %rc, 1
+  store i32 %rc_dec, ptr %arr, align 4
   br label %done_clone
 done_clone:
   ret ptr %new_arr
@@ -1783,7 +1640,7 @@ exit:
   ret void
 }
 
-; LNIRDecl: swscale_luma_gain_bias_simd (assurance=TranslationValidated, isGpuCand=true, rcMode=LeanNative.IR.RcMode.singleThreaded, isaMask=1)
+; LNIRDecl: swscale_luma_gain_bias_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @swscale_luma_gain_bias_simd(ptr noalias noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -1834,45 +1691,45 @@ cow_merge_9:
   store ptr %data_ptr_12, ptr %slot_v112, align 8
   %ld_13 = load i64, ptr %slot_v3, align 8
   %ld_14 = load i64, ptr %slot_v4, align 8
+  store i64 %ld_13, ptr %slot_v5, align 8
   %ldp_15 = load ptr, ptr %slot_v111, align 8
   store ptr %ldp_15, ptr %slot_v6, align 8
-  br label %loop_prehdr_16
-loop_prehdr_16:
-  br label %loop_hdr_17
-loop_hdr_17:
-  %loop_idx_21 = phi i64 [ %ld_13, %loop_prehdr_16 ], [ %loop_next_22, %loop_latch_19 ]
-  store i64 %loop_idx_21, ptr %slot_v5, align 8
-  %loop_cmp_23 = icmp ult i64 %loop_idx_21, %ld_14
-  br i1 %loop_cmp_23, label %loop_body_18, label %loop_exit_20
-loop_body_18:
-  %ldp_24 = load ptr, ptr %slot_v112, align 8
-  %ld_25 = load i64, ptr %slot_v5, align 8
-  %rld_gep_26 = getelementptr inbounds i64, ptr %ldp_24, i64 %ld_25
-  %rld_val_27 = load i64, ptr %rld_gep_26, align 8
-  store i64 %rld_val_27, ptr %slot_v8, align 8
-  %ld_28 = load i64, ptr %slot_v8, align 8
-  %ld_29 = load i64, ptr %slot_v1, align 8
-  %ld_30 = load i64, ptr %slot_v2, align 8
-  %fma_mul_31 = mul i64 %ld_28, %ld_29
-  %fma_add_32 = add i64 %fma_mul_31, %ld_30
-  store i64 %fma_add_32, ptr %slot_v9, align 8
-  %ldp_33 = load ptr, ptr %slot_v112, align 8
-  %ld_34 = load i64, ptr %slot_v5, align 8
-  %ld_35 = load i64, ptr %slot_v9, align 8
-  %rst_gep_36 = getelementptr inbounds i64, ptr %ldp_33, i64 %ld_34
-  store i64 %ld_35, ptr %rst_gep_36, align 8
-  %ldp_37 = load ptr, ptr %slot_v6, align 8
-  store ptr %ldp_37, ptr %slot_v6, align 8
-  br label %loop_latch_19
-loop_latch_19:
-  %loop_next_22 = add nuw nsw i64 %loop_idx_21, 1
-  br label %loop_hdr_17, !llvm.loop !0
-loop_exit_20:
+  br label %loop_hdr_16
+loop_hdr_16:
+  %ld_20 = load i64, ptr %slot_v5, align 8
+  %loop_cmp_21 = icmp ult i64 %ld_20, %ld_14
+  br i1 %loop_cmp_21, label %loop_body_17, label %loop_exit_19
+loop_body_17:
+  %ldp_22 = load ptr, ptr %slot_v112, align 8
+  %ld_23 = load i64, ptr %slot_v5, align 8
+  %rld_gep_24 = getelementptr inbounds i64, ptr %ldp_22, i64 %ld_23
+  %rld_val_25 = load i64, ptr %rld_gep_24, align 8
+  store i64 %rld_val_25, ptr %slot_v8, align 8
+  %ld_26 = load i64, ptr %slot_v8, align 8
+  %ld_27 = load i64, ptr %slot_v1, align 8
+  %ld_28 = load i64, ptr %slot_v2, align 8
+  %fma_mul_29 = mul i64 %ld_26, %ld_27
+  %fma_add_30 = add i64 %fma_mul_29, %ld_28
+  store i64 %fma_add_30, ptr %slot_v9, align 8
+  %ldp_31 = load ptr, ptr %slot_v112, align 8
+  %ld_32 = load i64, ptr %slot_v5, align 8
+  %ld_33 = load i64, ptr %slot_v9, align 8
+  %rst_gep_34 = getelementptr inbounds i64, ptr %ldp_31, i64 %ld_32
+  store i64 %ld_33, ptr %rst_gep_34, align 8
+  %ldp_35 = load ptr, ptr %slot_v6, align 8
+  store ptr %ldp_35, ptr %slot_v6, align 8
+  br label %loop_latch_18
+loop_latch_18:
+  %ld_36 = load i64, ptr %slot_v5, align 8
+  %loop_next_37 = add nuw nsw i64 %ld_36, 1
+  store i64 %loop_next_37, ptr %slot_v5, align 8
+  br label %loop_hdr_16, !llvm.loop !0
+loop_exit_19:
   %ldp_38 = load ptr, ptr %slot_v6, align 8
   ret ptr %ldp_38
 }
 
-; LNIRDecl: flac_lpc_autocorr_dot_simd (assurance=Tested, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: flac_lpc_autocorr_dot_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @flac_lpc_autocorr_dot_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -1893,36 +1750,35 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %p_in1_20 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_15
-  %v_in1_21 = load i64, ptr %p_in1_20, align 8
-  %zm_mul_22 = mul i64 %v_in0_19, %v_in1_21
-  %p_out_23 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %zm_mul_22, ptr %p_out_23, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_24 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_24
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %p_in1_18 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_14
+  %v_in1_19 = load i64, ptr %p_in1_18, align 8
+  %zm_mul_20 = mul i64 %v_in0_17, %v_in1_19
+  %p_out_21 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %zm_mul_20, ptr %p_out_21, align 8
+  %par_iv_next_22 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_22, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_23 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_23
 }
 
-; LNIRDecl: opus_celt_pvq_mix_saxpy_gpu (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: opus_celt_pvq_mix_saxpy_gpu (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @opus_celt_pvq_mix_saxpy_gpu(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -1943,37 +1799,36 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %p_in1_20 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_15
-  %v_in1_21 = load i64, ptr %p_in1_20, align 8
-  %sax_mul_22 = mul i64 %v_in0_19, 4
-  %sax_add_23 = add i64 %sax_mul_22, %v_in1_21
-  %p_out_24 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %sax_add_23, ptr %p_out_24, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_25 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_25
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %p_in1_18 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_14
+  %v_in1_19 = load i64, ptr %p_in1_18, align 8
+  %sax_mul_20 = mul i64 %v_in0_17, 4
+  %sax_add_21 = add i64 %sax_mul_20, %v_in1_19
+  %p_out_22 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sax_add_21, ptr %p_out_22, align 8
+  %par_iv_next_23 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_23, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_24 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_24
 }
 
-; LNIRDecl: av1_wiener_3tap_sym_gpu (assurance=TranslationValidated, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: av1_wiener_3tap_sym_gpu (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @av1_wiener_3tap_sym_gpu(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -1999,50 +1854,49 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %alu_32 = mul i64 %cs_value_27, 10
-  %fma_mul_33 = mul i64 %cs_value_23, 3
-  %fma_add_34 = add i64 %fma_mul_33, %alu_32
-  %fma_mul_35 = mul i64 %cs_value_31, 3
-  %fma_add_36 = add i64 %fma_mul_35, %fma_add_34
-  %p_out_37 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %fma_add_36, ptr %p_out_37, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_38 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_38
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %alu_30 = mul i64 %cs_value_25, 10
+  %fma_mul_31 = mul i64 %cs_value_21, 3
+  %fma_add_32 = add i64 %fma_mul_31, %alu_30
+  %fma_mul_33 = mul i64 %cs_value_29, 3
+  %fma_add_34 = add i64 %fma_mul_33, %fma_add_32
+  %p_out_35 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %fma_add_34, ptr %p_out_35, align 8
+  %par_iv_next_36 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_36, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_37 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_37
 }
 
-; LNIRDecl: av1_cdef_fma_blend_gpu (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: av1_cdef_fma_blend_gpu (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @av1_cdef_fma_blend_gpu(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2068,47 +1922,46 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %fma_mul_32 = mul i64 %cs_value_23, %cs_value_27
-  %fma_add_33 = add i64 %fma_mul_32, %cs_value_31
-  %p_out_34 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %fma_add_33, ptr %p_out_34, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_35 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_35
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %fma_mul_30 = mul i64 %cs_value_21, %cs_value_25
+  %fma_add_31 = add i64 %fma_mul_30, %cs_value_29
+  %p_out_32 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %fma_add_31, ptr %p_out_32, align 8
+  %par_iv_next_33 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_33, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_34 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_34
 }
 
-; LNIRDecl: h264_idct_tuple_accum_sroa (assurance=TranslationValidated, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: h264_idct_tuple_accum_sroa (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @h264_idct_tuple_accum_sroa(i64 noundef %arg_v0, i64 noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -2136,44 +1989,44 @@ entry:
   store i64 0, ptr %slot_v2, align 8
   %ld_0 = load i64, ptr %slot_v2, align 8
   %ld_1 = load i64, ptr %slot_v0, align 8
+  store i64 %ld_0, ptr %slot_v3, align 8
   %ld_2 = load i64, ptr %slot_v1, align 8
   store i64 %ld_2, ptr %slot_v4, align 8
-  br label %loop_prehdr_3
-loop_prehdr_3:
-  br label %loop_hdr_4
-loop_hdr_4:
-  %loop_idx_8 = phi i64 [ %ld_0, %loop_prehdr_3 ], [ %loop_next_9, %loop_latch_6 ]
-  store i64 %loop_idx_8, ptr %slot_v3, align 8
-  %loop_cmp_10 = icmp ult i64 %loop_idx_8, %ld_1
-  br i1 %loop_cmp_10, label %loop_body_5, label %loop_exit_7
-loop_body_5:
-  %ld_11 = load i64, ptr %slot_v4, align 8
+  br label %loop_hdr_3
+loop_hdr_3:
+  %ld_7 = load i64, ptr %slot_v3, align 8
+  %loop_cmp_8 = icmp ult i64 %ld_7, %ld_1
+  br i1 %loop_cmp_8, label %loop_body_4, label %loop_exit_6
+loop_body_4:
+  %ld_9 = load i64, ptr %slot_v4, align 8
+  %ld_10 = load i64, ptr %slot_v3, align 8
+  %alu_11 = add i64 %ld_9, %ld_10
+  store i64 %alu_11, ptr %slot_v5, align 8
   %ld_12 = load i64, ptr %slot_v3, align 8
-  %alu_13 = add i64 %ld_11, %ld_12
-  store i64 %alu_13, ptr %slot_v5, align 8
-  %ld_14 = load i64, ptr %slot_v3, align 8
-  %alu_15 = shl i64 %ld_14, 1
-  store i64 %alu_15, ptr %slot_v6, align 8
-  %ld_16 = load i64, ptr %slot_v5, align 8
-  store i64 %ld_16, ptr %slot_v8, align 8
-  %ld_17 = load i64, ptr %slot_v6, align 8
-  store i64 %ld_17, ptr %slot_v9, align 8
-  %ld_18 = load i64, ptr %slot_v8, align 8
-  %ld_19 = load i64, ptr %slot_v9, align 8
-  %alu_20 = add i64 %ld_18, %ld_19
-  store i64 %alu_20, ptr %slot_v10, align 8
-  %ld_21 = load i64, ptr %slot_v10, align 8
-  store i64 %ld_21, ptr %slot_v4, align 8
-  br label %loop_latch_6
-loop_latch_6:
-  %loop_next_9 = add nuw nsw i64 %loop_idx_8, 1
-  br label %loop_hdr_4, !llvm.loop !6
-loop_exit_7:
+  %alu_13 = shl i64 %ld_12, 1
+  store i64 %alu_13, ptr %slot_v6, align 8
+  %ld_14 = load i64, ptr %slot_v5, align 8
+  store i64 %ld_14, ptr %slot_v8, align 8
+  %ld_15 = load i64, ptr %slot_v6, align 8
+  store i64 %ld_15, ptr %slot_v9, align 8
+  %ld_16 = load i64, ptr %slot_v8, align 8
+  %ld_17 = load i64, ptr %slot_v9, align 8
+  %alu_18 = add i64 %ld_16, %ld_17
+  store i64 %alu_18, ptr %slot_v10, align 8
+  %ld_19 = load i64, ptr %slot_v10, align 8
+  store i64 %ld_19, ptr %slot_v4, align 8
+  br label %loop_latch_5
+loop_latch_5:
+  %ld_20 = load i64, ptr %slot_v3, align 8
+  %loop_next_21 = add nuw nsw i64 %ld_20, 1
+  store i64 %loop_next_21, ptr %slot_v3, align 8
+  br label %loop_hdr_3, !llvm.loop !6
+loop_exit_6:
   %ld_22 = load i64, ptr %slot_v4, align 8
   ret i64 %ld_22
 }
 
-; LNIRDecl: bframe_bipred_blend_gpu (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: bframe_bipred_blend_gpu (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @bframe_bipred_blend_gpu(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2194,37 +2047,36 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %p_in1_20 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_15
-  %v_in1_21 = load i64, ptr %p_in1_20, align 8
-  %sax_mul_22 = mul i64 %v_in0_19, 1
-  %sax_add_23 = add i64 %sax_mul_22, %v_in1_21
-  %p_out_24 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %sax_add_23, ptr %p_out_24, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_25 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_25
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %p_in1_18 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_14
+  %v_in1_19 = load i64, ptr %p_in1_18, align 8
+  %sax_mul_20 = mul i64 %v_in0_17, 1
+  %sax_add_21 = add i64 %sax_mul_20, %v_in1_19
+  %p_out_22 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sax_add_21, ptr %p_out_22, align 8
+  %par_iv_next_23 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_23, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_24 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_24
 }
 
-; LNIRDecl: hevc_sao_band_offset_add_gpu (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: hevc_sao_band_offset_add_gpu (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @hevc_sao_band_offset_add_gpu(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2245,36 +2097,35 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %p_in1_20 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_15
-  %v_in1_21 = load i64, ptr %p_in1_20, align 8
-  %za_add_22 = add i64 %v_in0_19, %v_in1_21
-  %p_out_23 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %za_add_22, ptr %p_out_23, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_24 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_24
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %p_in1_18 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_14
+  %v_in1_19 = load i64, ptr %p_in1_18, align 8
+  %za_add_20 = add i64 %v_in0_17, %v_in1_19
+  %p_out_21 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %za_add_20, ptr %p_out_21, align 8
+  %par_iv_next_22 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_22, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_23 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_23
 }
 
-; LNIRDecl: aac_imdct_window_mul_gpu (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: aac_imdct_window_mul_gpu (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @aac_imdct_window_mul_gpu(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2295,36 +2146,35 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %p_in1_20 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_15
-  %v_in1_21 = load i64, ptr %p_in1_20, align 8
-  %zm_mul_22 = mul i64 %v_in0_19, %v_in1_21
-  %p_out_23 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %zm_mul_22, ptr %p_out_23, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_24 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_24
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %p_in1_18 = getelementptr inbounds i64, ptr %par_in1_data_9, i64 %par_iv_14
+  %v_in1_19 = load i64, ptr %p_in1_18, align 8
+  %zm_mul_20 = mul i64 %v_in0_17, %v_in1_19
+  %p_out_21 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %zm_mul_20, ptr %p_out_21, align 8
+  %par_iv_next_22 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_22, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_23 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_23
 }
 
-; LNIRDecl: prores_qscale_map_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: prores_qscale_map_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @prores_qscale_map_simd(ptr noalias noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2342,35 +2192,34 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v0, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v2, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %msa_mul_20 = mul i64 %v_in0_19, 16
-  %msa_add_21 = add i64 %msa_mul_20, 8
-  %p_out_22 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %msa_add_21, ptr %p_out_22, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_23 = load ptr, ptr %slot_v2, align 8
-  ret ptr %ldp_23
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %msa_mul_18 = mul i64 %v_in0_17, 16
+  %msa_add_19 = add i64 %msa_mul_18, 8
+  %p_out_20 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %msa_add_19, ptr %p_out_20, align 8
+  %par_iv_next_21 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_21, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_22 = load ptr, ptr %slot_v2, align 8
+  ret ptr %ldp_22
 }
 
-; LNIRDecl: boxblur_div9_recip_shift_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: boxblur_div9_recip_shift_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @boxblur_div9_recip_shift_simd(ptr noalias noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2390,40 +2239,39 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v0, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v2, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %alu_24 = add i64 %cs_value_23, 4
-  %alu_25 = mul i64 %alu_24, 7282
-  %alu_26 = lshr i64 %alu_25, 16
-  %p_out_27 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_26, ptr %p_out_27, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  ret ptr %ldp_28
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %alu_22 = add i64 %cs_value_21, 4
+  %alu_23 = mul i64 %alu_22, 7282
+  %alu_24 = lshr i64 %alu_23, 16
+  %p_out_25 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_24, ptr %p_out_25, align 8
+  %par_iv_next_26 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_26, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_27 = load ptr, ptr %slot_v2, align 8
+  ret ptr %ldp_27
 }
 
-; LNIRDecl: pq10_studio_clamp_select_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: pq10_studio_clamp_select_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @pq10_studio_clamp_select_simd(ptr noalias noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2443,45 +2291,44 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v0, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v2, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %cmp_lt_25 = icmp ult i64 %cs_value_23, 64
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %cmp_lt_23 = icmp ult i64 %cs_value_21, 64
+  %alu_22 = zext i1 %cmp_lt_23 to i64
+  %cmp_lt_25 = icmp ult i64 940, %cs_value_21
   %alu_24 = zext i1 %cmp_lt_25 to i64
-  %cmp_lt_27 = icmp ult i64 940, %cs_value_23
-  %alu_26 = zext i1 %cmp_lt_27 to i64
-  %sel_cond_28 = icmp ne i64 %alu_26, 0
-  %sel_29 = select i1 %sel_cond_28, i64 940, i64 %cs_value_23
-  %sel_cond_30 = icmp ne i64 %alu_24, 0
-  %sel_31 = select i1 %sel_cond_30, i64 64, i64 %sel_29
-  %p_out_32 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %sel_31, ptr %p_out_32, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_33 = load ptr, ptr %slot_v2, align 8
-  ret ptr %ldp_33
+  %sel_cond_26 = icmp ne i64 %alu_24, 0
+  %sel_27 = select i1 %sel_cond_26, i64 940, i64 %cs_value_21
+  %sel_cond_28 = icmp ne i64 %alu_22, 0
+  %sel_29 = select i1 %sel_cond_28, i64 64, i64 %sel_27
+  %p_out_30 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sel_29, ptr %p_out_30, align 8
+  %par_iv_next_31 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_31, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_32 = load ptr, ptr %slot_v2, align 8
+  ret ptr %ldp_32
 }
 
-; LNIRDecl: swscale_down2x2_box_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: swscale_down2x2_box_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @swscale_down2x2_box_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2504,44 +2351,43 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %alu_28 = add i64 %cs_value_23, %cs_value_27
-  %alu_29 = add i64 %alu_28, 2
-  %alu_30 = lshr i64 %alu_29, 2
-  %p_out_31 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_30, ptr %p_out_31, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_32 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_32
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %alu_26 = add i64 %cs_value_21, %cs_value_25
+  %alu_27 = add i64 %alu_26, 2
+  %alu_28 = lshr i64 %alu_27, 2
+  %p_out_29 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_28, ptr %p_out_29, align 8
+  %par_iv_next_30 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_30, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_31 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_31
 }
 
-; LNIRDecl: swscale_down3x3_box_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: swscale_down3x3_box_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @swscale_down3x3_box_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2567,50 +2413,49 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %alu_32 = add i64 %cs_value_23, %cs_value_27
-  %alu_33 = add i64 %alu_32, %cs_value_31
-  %alu_34 = add i64 %alu_33, 4
-  %alu_35 = mul i64 %alu_34, 7282
-  %alu_36 = lshr i64 %alu_35, 16
-  %p_out_37 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_36, ptr %p_out_37, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_38 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_38
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %alu_30 = add i64 %cs_value_21, %cs_value_25
+  %alu_31 = add i64 %alu_30, %cs_value_29
+  %alu_32 = add i64 %alu_31, 4
+  %alu_33 = mul i64 %alu_32, 7282
+  %alu_34 = lshr i64 %alu_33, 16
+  %p_out_35 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_34, ptr %p_out_35, align 8
+  %par_iv_next_36 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_36, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_37 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_37
 }
 
-; LNIRDecl: swscale_down3to2_bilinear_simd (assurance=TranslationValidated, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: swscale_down3to2_bilinear_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @swscale_down3to2_bilinear_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2633,46 +2478,45 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %alu_28 = shl i64 %cs_value_23, 1
-  %alu_29 = add i64 %alu_28, %cs_value_27
-  %alu_30 = add i64 %alu_29, 4
-  %alu_31 = mul i64 %alu_30, 7282
-  %alu_32 = lshr i64 %alu_31, 16
-  %p_out_33 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_32, ptr %p_out_33, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_34 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_34
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %alu_26 = shl i64 %cs_value_21, 1
+  %alu_27 = add i64 %alu_26, %cs_value_25
+  %alu_28 = add i64 %alu_27, 4
+  %alu_29 = mul i64 %alu_28, 7282
+  %alu_30 = lshr i64 %alu_29, 16
+  %p_out_31 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_30, ptr %p_out_31, align 8
+  %par_iv_next_32 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_32, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_33 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_33
 }
 
-; LNIRDecl: av1_cdef_dir_filter_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: av1_cdef_dir_filter_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @av1_cdef_dir_filter_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2698,49 +2542,48 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %alu_32 = add i64 %cs_value_27, %cs_value_31
-  %alu_33 = add i64 %alu_32, 2
-  %alu_34 = lshr i64 %alu_33, 2
-  %alu_35 = add i64 %cs_value_23, %alu_34
-  %p_out_36 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_35, ptr %p_out_36, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_37 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_37
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %alu_30 = add i64 %cs_value_25, %cs_value_29
+  %alu_31 = add i64 %alu_30, 2
+  %alu_32 = lshr i64 %alu_31, 2
+  %alu_33 = add i64 %cs_value_21, %alu_32
+  %p_out_34 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_33, ptr %p_out_34, align 8
+  %par_iv_next_35 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_35, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_36 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_36
 }
 
-; LNIRDecl: extract_u16le_msb8_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: extract_u16le_msb8_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @extract_u16le_msb8_simd(ptr noalias noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2760,39 +2603,38 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v0, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v2, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %alu_24 = lshr i64 %cs_value_23, 2
-  %alu_25 = and i64 %alu_24, 255
-  %p_out_26 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_25, ptr %p_out_26, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_27 = load ptr, ptr %slot_v2, align 8
-  ret ptr %ldp_27
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %alu_22 = lshr i64 %cs_value_21, 2
+  %alu_23 = and i64 %alu_22, 255
+  %p_out_24 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_23, ptr %p_out_24, align 8
+  %par_iv_next_25 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_25, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  ret ptr %ldp_26
 }
 
-; LNIRDecl: luma_stats_moments_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: luma_stats_moments_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @luma_stats_moments_simd(ptr noalias noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2812,41 +2654,40 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v0, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v2, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %alu_24 = mul i64 %cs_value_23, %cs_value_23
-  %alu_25 = shl i64 %alu_24, 32
-  %alu_26 = and i64 %cs_value_23, 4294967295
-  %alu_27 = or i64 %alu_25, %alu_26
-  %p_out_28 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_27, ptr %p_out_28, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_29 = load ptr, ptr %slot_v2, align 8
-  ret ptr %ldp_29
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %alu_22 = mul i64 %cs_value_21, %cs_value_21
+  %alu_23 = shl i64 %alu_22, 32
+  %alu_24 = and i64 %cs_value_21, 4294967295
+  %alu_25 = or i64 %alu_23, %alu_24
+  %p_out_26 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_25, ptr %p_out_26, align 8
+  %par_iv_next_27 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_27, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_28 = load ptr, ptr %slot_v2, align 8
+  ret ptr %ldp_28
 }
 
-; LNIRDecl: luma_stats_pack_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: luma_stats_pack_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @luma_stats_pack_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2869,86 +2710,82 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %alu_28 = and i64 %cs_value_23, 4294967295
-  %div_z_31 = icmp eq i64 %cs_value_27, 0
-  %div_rhs_30 = select i1 %div_z_31, i64 1, i64 %cs_value_27
-  %div_raw_32 = udiv i64 %alu_28, %div_rhs_30
-  %alu_29 = select i1 %div_z_31, i64 0, i64 %div_raw_32
-  %alu_33 = and i64 %cs_value_23, 4294967295
-  %div_z_36 = icmp eq i64 %cs_value_27, 0
-  %div_rhs_35 = select i1 %div_z_36, i64 1, i64 %cs_value_27
-  %div_raw_37 = udiv i64 %alu_33, %div_rhs_35
-  %alu_34 = select i1 %div_z_36, i64 0, i64 %div_raw_37
-  %alu_38 = mul i64 %alu_29, %alu_34
-  %alu_39 = lshr i64 %cs_value_23, 32
-  %div_z_42 = icmp eq i64 %cs_value_27, 0
-  %div_rhs_41 = select i1 %div_z_42, i64 1, i64 %cs_value_27
-  %div_raw_43 = udiv i64 %alu_39, %div_rhs_41
-  %alu_40 = select i1 %div_z_42, i64 0, i64 %div_raw_43
-  %cmp_lt_45 = icmp ult i64 %alu_38, %alu_40
-  %alu_44 = zext i1 %cmp_lt_45 to i64
-  %alu_46 = lshr i64 %cs_value_23, 32
-  %div_z_49 = icmp eq i64 %cs_value_27, 0
-  %div_rhs_48 = select i1 %div_z_49, i64 1, i64 %cs_value_27
-  %div_raw_50 = udiv i64 %alu_46, %div_rhs_48
-  %alu_47 = select i1 %div_z_49, i64 0, i64 %div_raw_50
-  %alu_51 = and i64 %cs_value_23, 4294967295
-  %div_z_54 = icmp eq i64 %cs_value_27, 0
-  %div_rhs_53 = select i1 %div_z_54, i64 1, i64 %cs_value_27
-  %div_raw_55 = udiv i64 %alu_51, %div_rhs_53
-  %alu_52 = select i1 %div_z_54, i64 0, i64 %div_raw_55
-  %alu_56 = and i64 %cs_value_23, 4294967295
-  %div_z_59 = icmp eq i64 %cs_value_27, 0
-  %div_rhs_58 = select i1 %div_z_59, i64 1, i64 %cs_value_27
-  %div_raw_60 = udiv i64 %alu_56, %div_rhs_58
-  %alu_57 = select i1 %div_z_59, i64 0, i64 %div_raw_60
-  %alu_61 = mul i64 %alu_52, %alu_57
-  %alu_62 = sub i64 %alu_47, %alu_61
-  %sel_cond_63 = icmp ne i64 %alu_44, 0
-  %sel_64 = select i1 %sel_cond_63, i64 %alu_62, i64 0
-  %alu_65 = shl i64 %sel_64, 32
-  %alu_66 = and i64 %cs_value_23, 4294967295
-  %div_z_69 = icmp eq i64 %cs_value_27, 0
-  %div_rhs_68 = select i1 %div_z_69, i64 1, i64 %cs_value_27
-  %div_raw_70 = udiv i64 %alu_66, %div_rhs_68
-  %alu_67 = select i1 %div_z_69, i64 0, i64 %div_raw_70
-  %alu_71 = and i64 %alu_67, 4294967295
-  %alu_72 = or i64 %alu_65, %alu_71
-  %p_out_73 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_72, ptr %p_out_73, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_74 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_74
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %cmp_lt_27 = icmp ult i64 0, %cs_value_25
+  %alu_26 = zext i1 %cmp_lt_27 to i64
+  %alu_28 = and i64 %cs_value_21, 4294967295
+  %div_z_31 = icmp eq i64 %cs_value_25, 0
+  %div_rhs_30 = select i1 %div_z_31, i64 1, i64 %cs_value_25
+  %alu_29 = udiv i64 %alu_28, %div_rhs_30
+  %alu_32 = and i64 %cs_value_21, 4294967295
+  %div_z_35 = icmp eq i64 %cs_value_25, 0
+  %div_rhs_34 = select i1 %div_z_35, i64 1, i64 %cs_value_25
+  %alu_33 = udiv i64 %alu_32, %div_rhs_34
+  %alu_36 = mul i64 %alu_29, %alu_33
+  %alu_37 = lshr i64 %cs_value_21, 32
+  %div_z_40 = icmp eq i64 %cs_value_25, 0
+  %div_rhs_39 = select i1 %div_z_40, i64 1, i64 %cs_value_25
+  %alu_38 = udiv i64 %alu_37, %div_rhs_39
+  %cmp_lt_42 = icmp ult i64 %alu_36, %alu_38
+  %alu_41 = zext i1 %cmp_lt_42 to i64
+  %alu_43 = lshr i64 %cs_value_21, 32
+  %div_z_46 = icmp eq i64 %cs_value_25, 0
+  %div_rhs_45 = select i1 %div_z_46, i64 1, i64 %cs_value_25
+  %alu_44 = udiv i64 %alu_43, %div_rhs_45
+  %alu_47 = and i64 %cs_value_21, 4294967295
+  %div_z_50 = icmp eq i64 %cs_value_25, 0
+  %div_rhs_49 = select i1 %div_z_50, i64 1, i64 %cs_value_25
+  %alu_48 = udiv i64 %alu_47, %div_rhs_49
+  %alu_51 = and i64 %cs_value_21, 4294967295
+  %div_z_54 = icmp eq i64 %cs_value_25, 0
+  %div_rhs_53 = select i1 %div_z_54, i64 1, i64 %cs_value_25
+  %alu_52 = udiv i64 %alu_51, %div_rhs_53
+  %alu_55 = mul i64 %alu_48, %alu_52
+  %alu_56 = sub i64 %alu_44, %alu_55
+  %sel_cond_57 = icmp ne i64 %alu_41, 0
+  %sel_58 = select i1 %sel_cond_57, i64 %alu_56, i64 0
+  %alu_59 = shl i64 %sel_58, 32
+  %alu_60 = and i64 %cs_value_21, 4294967295
+  %div_z_63 = icmp eq i64 %cs_value_25, 0
+  %div_rhs_62 = select i1 %div_z_63, i64 1, i64 %cs_value_25
+  %alu_61 = udiv i64 %alu_60, %div_rhs_62
+  %alu_64 = and i64 %alu_61, 4294967295
+  %alu_65 = or i64 %alu_59, %alu_64
+  %sel_cond_66 = icmp ne i64 %alu_26, 0
+  %sel_67 = select i1 %sel_cond_66, i64 %alu_65, i64 0
+  %p_out_68 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sel_67, ptr %p_out_68, align 8
+  %par_iv_next_69 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_69, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_70 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_70
 }
 
-; LNIRDecl: luma_acceptance_accum_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: luma_acceptance_accum_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @luma_acceptance_accum_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -2971,72 +2808,71 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %cmp_le_29 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_28 = zext i1 %cmp_le_29 to i64
-  %alu_30 = sub i64 %cs_value_23, %cs_value_27
-  %alu_31 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_32 = icmp ne i64 %alu_28, 0
-  %sel_33 = select i1 %sel_cond_32, i64 %alu_30, i64 %alu_31
-  %cmp_le_35 = icmp ule i64 16, %cs_value_23
-  %alu_34 = zext i1 %cmp_le_35 to i64
-  %alu_36 = sub i64 %cs_value_23, 16
-  %alu_37 = sub i64 16, %cs_value_23
-  %sel_cond_38 = icmp ne i64 %alu_34, 0
-  %sel_39 = select i1 %sel_cond_38, i64 %alu_36, i64 %alu_37
-  %alu_40 = shl i64 %sel_39, 16
-  %alu_41 = or i64 %sel_33, %alu_40
-  %alu_42 = shl i64 %cs_value_23, 32
-  %alu_43 = or i64 %alu_41, %alu_42
-  %cmp_le_45 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_44 = zext i1 %cmp_le_45 to i64
-  %alu_46 = sub i64 %cs_value_23, %cs_value_27
-  %alu_47 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_48 = icmp ne i64 %alu_44, 0
-  %sel_49 = select i1 %sel_cond_48, i64 %alu_46, i64 %alu_47
-  %cmp_le_51 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_50 = zext i1 %cmp_le_51 to i64
-  %alu_52 = sub i64 %cs_value_23, %cs_value_27
-  %alu_53 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_54 = icmp ne i64 %alu_50, 0
-  %sel_55 = select i1 %sel_cond_54, i64 %alu_52, i64 %alu_53
-  %alu_56 = mul i64 %sel_49, %sel_55
-  %alu_57 = shl i64 %alu_56, 48
-  %alu_58 = or i64 %alu_43, %alu_57
-  %p_out_59 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_58, ptr %p_out_59, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_60 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_60
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %cmp_le_27 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_26 = zext i1 %cmp_le_27 to i64
+  %alu_28 = sub i64 %cs_value_21, %cs_value_25
+  %alu_29 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_30 = icmp ne i64 %alu_26, 0
+  %sel_31 = select i1 %sel_cond_30, i64 %alu_28, i64 %alu_29
+  %cmp_le_33 = icmp ule i64 16, %cs_value_21
+  %alu_32 = zext i1 %cmp_le_33 to i64
+  %alu_34 = sub i64 %cs_value_21, 16
+  %alu_35 = sub i64 16, %cs_value_21
+  %sel_cond_36 = icmp ne i64 %alu_32, 0
+  %sel_37 = select i1 %sel_cond_36, i64 %alu_34, i64 %alu_35
+  %alu_38 = shl i64 %sel_37, 16
+  %alu_39 = or i64 %sel_31, %alu_38
+  %alu_40 = shl i64 %cs_value_21, 32
+  %alu_41 = or i64 %alu_39, %alu_40
+  %cmp_le_43 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_42 = zext i1 %cmp_le_43 to i64
+  %alu_44 = sub i64 %cs_value_21, %cs_value_25
+  %alu_45 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_46 = icmp ne i64 %alu_42, 0
+  %sel_47 = select i1 %sel_cond_46, i64 %alu_44, i64 %alu_45
+  %cmp_le_49 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_48 = zext i1 %cmp_le_49 to i64
+  %alu_50 = sub i64 %cs_value_21, %cs_value_25
+  %alu_51 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_52 = icmp ne i64 %alu_48, 0
+  %sel_53 = select i1 %sel_cond_52, i64 %alu_50, i64 %alu_51
+  %alu_54 = mul i64 %sel_47, %sel_53
+  %alu_55 = shl i64 %alu_54, 48
+  %alu_56 = or i64 %alu_41, %alu_55
+  %p_out_57 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_56, ptr %p_out_57, align 8
+  %par_iv_next_58 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_58, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_59 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_59
 }
 
-; LNIRDecl: luma_acceptance_gate_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: luma_acceptance_gate_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @luma_acceptance_gate_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3062,53 +2898,52 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %cmp_le_33 = icmp ule i64 6144, %cs_value_31
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %cmp_le_31 = icmp ule i64 6144, %cs_value_29
+  %alu_30 = zext i1 %cmp_le_31 to i64
+  %cmp_le_33 = icmp ule i64 %cs_value_25, %cs_value_21
   %alu_32 = zext i1 %cmp_le_33 to i64
-  %cmp_le_35 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_34 = zext i1 %cmp_le_35 to i64
-  %sel_cond_36 = icmp ne i64 %alu_34, 0
-  %sel_37 = select i1 %sel_cond_36, i64 0, i64 1
-  %sel_cond_38 = icmp ne i64 %alu_32, 0
-  %sel_39 = select i1 %sel_cond_38, i64 %sel_37, i64 1
-  %p_out_40 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %sel_39, ptr %p_out_40, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_41 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_41
+  %sel_cond_34 = icmp ne i64 %alu_32, 0
+  %sel_35 = select i1 %sel_cond_34, i64 0, i64 1
+  %sel_cond_36 = icmp ne i64 %alu_30, 0
+  %sel_37 = select i1 %sel_cond_36, i64 %sel_35, i64 1
+  %p_out_38 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sel_37, ptr %p_out_38, align 8
+  %par_iv_next_39 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_39, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_40 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_40
 }
 
-; LNIRDecl: bilinear_q8_blend_simd (assurance=TranslationValidated, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: bilinear_q8_blend_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @bilinear_q8_blend_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3134,49 +2969,48 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %alu_32 = sub i64 256, %cs_value_31
-  %alu_33 = mul i64 %cs_value_27, %cs_value_31
-  %fma_mul_34 = mul i64 %cs_value_23, %alu_32
-  %fma_add_35 = add i64 %fma_mul_34, %alu_33
-  %p_out_36 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %fma_add_35, ptr %p_out_36, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_37 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_37
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %alu_30 = sub i64 256, %cs_value_29
+  %alu_31 = mul i64 %cs_value_25, %cs_value_29
+  %fma_mul_32 = mul i64 %cs_value_21, %alu_30
+  %fma_add_33 = add i64 %fma_mul_32, %alu_31
+  %p_out_34 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %fma_add_33, ptr %p_out_34, align 8
+  %par_iv_next_35 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_35, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_36 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_36
 }
 
-; LNIRDecl: bilinear_q8_pack_simd (assurance=TranslationValidated, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: bilinear_q8_pack_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @bilinear_q8_pack_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3202,51 +3036,50 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %alu_32 = sub i64 256, %cs_value_31
-  %alu_33 = mul i64 %cs_value_27, %cs_value_31
-  %fma_mul_34 = mul i64 %cs_value_23, %alu_32
-  %fma_add_35 = add i64 %fma_mul_34, %alu_33
-  %alu_36 = add i64 %fma_add_35, 32768
-  %alu_37 = lshr i64 %alu_36, 16
-  %p_out_38 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_37, ptr %p_out_38, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_39 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_39
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %alu_30 = sub i64 256, %cs_value_29
+  %alu_31 = mul i64 %cs_value_25, %cs_value_29
+  %fma_mul_32 = mul i64 %cs_value_21, %alu_30
+  %fma_add_33 = add i64 %fma_mul_32, %alu_31
+  %alu_34 = add i64 %fma_add_33, 32768
+  %alu_35 = lshr i64 %alu_34, 16
+  %p_out_36 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_35, ptr %p_out_36, align 8
+  %par_iv_next_37 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_37, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_38 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_38
 }
 
-; LNIRDecl: bilinear_q8_clamp10_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: bilinear_q8_clamp10_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @bilinear_q8_clamp10_simd(ptr noalias noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3266,41 +3099,40 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v0, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v2, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %cmp_lt_25 = icmp ult i64 1023, %cs_value_23
-  %alu_24 = zext i1 %cmp_lt_25 to i64
-  %sel_cond_26 = icmp ne i64 %alu_24, 0
-  %sel_27 = select i1 %sel_cond_26, i64 1023, i64 %cs_value_23
-  %p_out_28 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %sel_27, ptr %p_out_28, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_29 = load ptr, ptr %slot_v2, align 8
-  ret ptr %ldp_29
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %cmp_lt_23 = icmp ult i64 1023, %cs_value_21
+  %alu_22 = zext i1 %cmp_lt_23 to i64
+  %sel_cond_24 = icmp ne i64 %alu_22, 0
+  %sel_25 = select i1 %sel_cond_24, i64 1023, i64 %cs_value_21
+  %p_out_26 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sel_25, ptr %p_out_26, align 8
+  %par_iv_next_27 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_27, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_28 = load ptr, ptr %slot_v2, align 8
+  ret ptr %ldp_28
 }
 
-; LNIRDecl: av1_cdef_tap_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: av1_cdef_tap_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @av1_cdef_tap_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3326,190 +3158,189 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %cmp_le_33 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_32 = zext i1 %cmp_le_33 to i64
-  %alu_34 = and i64 %cs_value_31, 2147483647
-  %cmp_le_36 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_35 = zext i1 %cmp_le_36 to i64
-  %alu_37 = sub i64 %cs_value_23, %cs_value_27
-  %alu_38 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_39 = icmp ne i64 %alu_35, 0
-  %sel_40 = select i1 %sel_cond_39, i64 %alu_37, i64 %alu_38
-  %alu_41 = lshr i64 %cs_value_31, 32
-  %cmp_lt_43 = icmp ult i64 0, %alu_41
-  %alu_42 = zext i1 %cmp_lt_43 to i64
-  %alu_44 = lshr i64 %cs_value_31, 32
-  %sel_cond_45 = icmp ne i64 %alu_42, 0
-  %sel_46 = select i1 %sel_cond_45, i64 %alu_44, i64 1
-  %alu_47 = and i64 %sel_46, 31
-  %sh_amt_49 = and i64 %alu_47, 63
-  %alu_48 = lshr i64 %sel_40, %sh_amt_49
-  %cmp_le_51 = icmp ule i64 %alu_34, %alu_48
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %cmp_le_31 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_30 = zext i1 %cmp_le_31 to i64
+  %alu_32 = and i64 %cs_value_29, 2147483647
+  %cmp_le_34 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_33 = zext i1 %cmp_le_34 to i64
+  %alu_35 = sub i64 %cs_value_21, %cs_value_25
+  %alu_36 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_37 = icmp ne i64 %alu_33, 0
+  %sel_38 = select i1 %sel_cond_37, i64 %alu_35, i64 %alu_36
+  %alu_39 = lshr i64 %cs_value_29, 32
+  %cmp_lt_41 = icmp ult i64 0, %alu_39
+  %alu_40 = zext i1 %cmp_lt_41 to i64
+  %alu_42 = lshr i64 %cs_value_29, 32
+  %sel_cond_43 = icmp ne i64 %alu_40, 0
+  %sel_44 = select i1 %sel_cond_43, i64 %alu_42, i64 1
+  %alu_45 = and i64 %sel_44, 31
+  %sh_amt_47 = and i64 %alu_45, 63
+  %alu_46 = lshr i64 %sel_38, %sh_amt_47
+  %cmp_le_49 = icmp ule i64 %alu_32, %alu_46
+  %alu_48 = zext i1 %cmp_le_49 to i64
+  %cmp_le_51 = icmp ule i64 %cs_value_25, %cs_value_21
   %alu_50 = zext i1 %cmp_le_51 to i64
-  %cmp_le_53 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_52 = zext i1 %cmp_le_53 to i64
-  %alu_54 = sub i64 %cs_value_23, %cs_value_27
-  %alu_55 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_56 = icmp ne i64 %alu_52, 0
-  %sel_57 = select i1 %sel_cond_56, i64 %alu_54, i64 %alu_55
-  %alu_58 = and i64 %cs_value_31, 2147483647
-  %cmp_le_60 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_59 = zext i1 %cmp_le_60 to i64
-  %alu_61 = sub i64 %cs_value_23, %cs_value_27
-  %alu_62 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_63 = icmp ne i64 %alu_59, 0
-  %sel_64 = select i1 %sel_cond_63, i64 %alu_61, i64 %alu_62
-  %alu_65 = lshr i64 %cs_value_31, 32
-  %cmp_lt_67 = icmp ult i64 0, %alu_65
-  %alu_66 = zext i1 %cmp_lt_67 to i64
-  %alu_68 = lshr i64 %cs_value_31, 32
-  %sel_cond_69 = icmp ne i64 %alu_66, 0
-  %sel_70 = select i1 %sel_cond_69, i64 %alu_68, i64 1
-  %alu_71 = and i64 %sel_70, 31
-  %sh_amt_73 = and i64 %alu_71, 63
-  %alu_72 = lshr i64 %sel_64, %sh_amt_73
-  %alu_74 = sub i64 %alu_58, %alu_72
-  %cmp_le_76 = icmp ule i64 %sel_57, %alu_74
+  %alu_52 = sub i64 %cs_value_21, %cs_value_25
+  %alu_53 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_54 = icmp ne i64 %alu_50, 0
+  %sel_55 = select i1 %sel_cond_54, i64 %alu_52, i64 %alu_53
+  %alu_56 = and i64 %cs_value_29, 2147483647
+  %cmp_le_58 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_57 = zext i1 %cmp_le_58 to i64
+  %alu_59 = sub i64 %cs_value_21, %cs_value_25
+  %alu_60 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_61 = icmp ne i64 %alu_57, 0
+  %sel_62 = select i1 %sel_cond_61, i64 %alu_59, i64 %alu_60
+  %alu_63 = lshr i64 %cs_value_29, 32
+  %cmp_lt_65 = icmp ult i64 0, %alu_63
+  %alu_64 = zext i1 %cmp_lt_65 to i64
+  %alu_66 = lshr i64 %cs_value_29, 32
+  %sel_cond_67 = icmp ne i64 %alu_64, 0
+  %sel_68 = select i1 %sel_cond_67, i64 %alu_66, i64 1
+  %alu_69 = and i64 %sel_68, 31
+  %sh_amt_71 = and i64 %alu_69, 63
+  %alu_70 = lshr i64 %sel_62, %sh_amt_71
+  %alu_72 = sub i64 %alu_56, %alu_70
+  %cmp_le_74 = icmp ule i64 %sel_55, %alu_72
+  %alu_73 = zext i1 %cmp_le_74 to i64
+  %cmp_le_76 = icmp ule i64 %cs_value_25, %cs_value_21
   %alu_75 = zext i1 %cmp_le_76 to i64
-  %cmp_le_78 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_77 = zext i1 %cmp_le_78 to i64
-  %alu_79 = sub i64 %cs_value_23, %cs_value_27
-  %alu_80 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_81 = icmp ne i64 %alu_77, 0
-  %sel_82 = select i1 %sel_cond_81, i64 %alu_79, i64 %alu_80
-  %alu_83 = and i64 %cs_value_31, 2147483647
-  %cmp_le_85 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_84 = zext i1 %cmp_le_85 to i64
-  %alu_86 = sub i64 %cs_value_23, %cs_value_27
-  %alu_87 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_88 = icmp ne i64 %alu_84, 0
-  %sel_89 = select i1 %sel_cond_88, i64 %alu_86, i64 %alu_87
-  %alu_90 = lshr i64 %cs_value_31, 32
-  %cmp_lt_92 = icmp ult i64 0, %alu_90
-  %alu_91 = zext i1 %cmp_lt_92 to i64
-  %alu_93 = lshr i64 %cs_value_31, 32
-  %sel_cond_94 = icmp ne i64 %alu_91, 0
-  %sel_95 = select i1 %sel_cond_94, i64 %alu_93, i64 1
-  %alu_96 = and i64 %sel_95, 31
-  %sh_amt_98 = and i64 %alu_96, 63
-  %alu_97 = lshr i64 %sel_89, %sh_amt_98
-  %alu_99 = sub i64 %alu_83, %alu_97
-  %sel_cond_100 = icmp ne i64 %alu_75, 0
-  %sel_101 = select i1 %sel_cond_100, i64 %sel_82, i64 %alu_99
-  %sel_cond_102 = icmp ne i64 %alu_50, 0
-  %sel_103 = select i1 %sel_cond_102, i64 0, i64 %sel_101
-  %alu_104 = and i64 %cs_value_31, 2147483647
-  %cmp_le_106 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_105 = zext i1 %cmp_le_106 to i64
-  %alu_107 = sub i64 %cs_value_23, %cs_value_27
-  %alu_108 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_109 = icmp ne i64 %alu_105, 0
-  %sel_110 = select i1 %sel_cond_109, i64 %alu_107, i64 %alu_108
-  %alu_111 = lshr i64 %cs_value_31, 32
-  %cmp_lt_113 = icmp ult i64 0, %alu_111
-  %alu_112 = zext i1 %cmp_lt_113 to i64
-  %alu_114 = lshr i64 %cs_value_31, 32
-  %sel_cond_115 = icmp ne i64 %alu_112, 0
-  %sel_116 = select i1 %sel_cond_115, i64 %alu_114, i64 1
-  %alu_117 = and i64 %sel_116, 31
-  %sh_amt_119 = and i64 %alu_117, 63
-  %alu_118 = lshr i64 %sel_110, %sh_amt_119
-  %cmp_le_121 = icmp ule i64 %alu_104, %alu_118
+  %alu_77 = sub i64 %cs_value_21, %cs_value_25
+  %alu_78 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_79 = icmp ne i64 %alu_75, 0
+  %sel_80 = select i1 %sel_cond_79, i64 %alu_77, i64 %alu_78
+  %alu_81 = and i64 %cs_value_29, 2147483647
+  %cmp_le_83 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_82 = zext i1 %cmp_le_83 to i64
+  %alu_84 = sub i64 %cs_value_21, %cs_value_25
+  %alu_85 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_86 = icmp ne i64 %alu_82, 0
+  %sel_87 = select i1 %sel_cond_86, i64 %alu_84, i64 %alu_85
+  %alu_88 = lshr i64 %cs_value_29, 32
+  %cmp_lt_90 = icmp ult i64 0, %alu_88
+  %alu_89 = zext i1 %cmp_lt_90 to i64
+  %alu_91 = lshr i64 %cs_value_29, 32
+  %sel_cond_92 = icmp ne i64 %alu_89, 0
+  %sel_93 = select i1 %sel_cond_92, i64 %alu_91, i64 1
+  %alu_94 = and i64 %sel_93, 31
+  %sh_amt_96 = and i64 %alu_94, 63
+  %alu_95 = lshr i64 %sel_87, %sh_amt_96
+  %alu_97 = sub i64 %alu_81, %alu_95
+  %sel_cond_98 = icmp ne i64 %alu_73, 0
+  %sel_99 = select i1 %sel_cond_98, i64 %sel_80, i64 %alu_97
+  %sel_cond_100 = icmp ne i64 %alu_48, 0
+  %sel_101 = select i1 %sel_cond_100, i64 0, i64 %sel_99
+  %alu_102 = and i64 %cs_value_29, 2147483647
+  %cmp_le_104 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_103 = zext i1 %cmp_le_104 to i64
+  %alu_105 = sub i64 %cs_value_21, %cs_value_25
+  %alu_106 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_107 = icmp ne i64 %alu_103, 0
+  %sel_108 = select i1 %sel_cond_107, i64 %alu_105, i64 %alu_106
+  %alu_109 = lshr i64 %cs_value_29, 32
+  %cmp_lt_111 = icmp ult i64 0, %alu_109
+  %alu_110 = zext i1 %cmp_lt_111 to i64
+  %alu_112 = lshr i64 %cs_value_29, 32
+  %sel_cond_113 = icmp ne i64 %alu_110, 0
+  %sel_114 = select i1 %sel_cond_113, i64 %alu_112, i64 1
+  %alu_115 = and i64 %sel_114, 31
+  %sh_amt_117 = and i64 %alu_115, 63
+  %alu_116 = lshr i64 %sel_108, %sh_amt_117
+  %cmp_le_119 = icmp ule i64 %alu_102, %alu_116
+  %alu_118 = zext i1 %cmp_le_119 to i64
+  %cmp_le_121 = icmp ule i64 %cs_value_25, %cs_value_21
   %alu_120 = zext i1 %cmp_le_121 to i64
-  %cmp_le_123 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_122 = zext i1 %cmp_le_123 to i64
-  %alu_124 = sub i64 %cs_value_23, %cs_value_27
-  %alu_125 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_126 = icmp ne i64 %alu_122, 0
-  %sel_127 = select i1 %sel_cond_126, i64 %alu_124, i64 %alu_125
-  %alu_128 = and i64 %cs_value_31, 2147483647
-  %cmp_le_130 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_129 = zext i1 %cmp_le_130 to i64
-  %alu_131 = sub i64 %cs_value_23, %cs_value_27
-  %alu_132 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_133 = icmp ne i64 %alu_129, 0
-  %sel_134 = select i1 %sel_cond_133, i64 %alu_131, i64 %alu_132
-  %alu_135 = lshr i64 %cs_value_31, 32
-  %cmp_lt_137 = icmp ult i64 0, %alu_135
-  %alu_136 = zext i1 %cmp_lt_137 to i64
-  %alu_138 = lshr i64 %cs_value_31, 32
-  %sel_cond_139 = icmp ne i64 %alu_136, 0
-  %sel_140 = select i1 %sel_cond_139, i64 %alu_138, i64 1
-  %alu_141 = and i64 %sel_140, 31
-  %sh_amt_143 = and i64 %alu_141, 63
-  %alu_142 = lshr i64 %sel_134, %sh_amt_143
-  %alu_144 = sub i64 %alu_128, %alu_142
-  %cmp_le_146 = icmp ule i64 %sel_127, %alu_144
+  %alu_122 = sub i64 %cs_value_21, %cs_value_25
+  %alu_123 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_124 = icmp ne i64 %alu_120, 0
+  %sel_125 = select i1 %sel_cond_124, i64 %alu_122, i64 %alu_123
+  %alu_126 = and i64 %cs_value_29, 2147483647
+  %cmp_le_128 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_127 = zext i1 %cmp_le_128 to i64
+  %alu_129 = sub i64 %cs_value_21, %cs_value_25
+  %alu_130 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_131 = icmp ne i64 %alu_127, 0
+  %sel_132 = select i1 %sel_cond_131, i64 %alu_129, i64 %alu_130
+  %alu_133 = lshr i64 %cs_value_29, 32
+  %cmp_lt_135 = icmp ult i64 0, %alu_133
+  %alu_134 = zext i1 %cmp_lt_135 to i64
+  %alu_136 = lshr i64 %cs_value_29, 32
+  %sel_cond_137 = icmp ne i64 %alu_134, 0
+  %sel_138 = select i1 %sel_cond_137, i64 %alu_136, i64 1
+  %alu_139 = and i64 %sel_138, 31
+  %sh_amt_141 = and i64 %alu_139, 63
+  %alu_140 = lshr i64 %sel_132, %sh_amt_141
+  %alu_142 = sub i64 %alu_126, %alu_140
+  %cmp_le_144 = icmp ule i64 %sel_125, %alu_142
+  %alu_143 = zext i1 %cmp_le_144 to i64
+  %cmp_le_146 = icmp ule i64 %cs_value_25, %cs_value_21
   %alu_145 = zext i1 %cmp_le_146 to i64
-  %cmp_le_148 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_147 = zext i1 %cmp_le_148 to i64
-  %alu_149 = sub i64 %cs_value_23, %cs_value_27
-  %alu_150 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_151 = icmp ne i64 %alu_147, 0
-  %sel_152 = select i1 %sel_cond_151, i64 %alu_149, i64 %alu_150
-  %alu_153 = and i64 %cs_value_31, 2147483647
-  %cmp_le_155 = icmp ule i64 %cs_value_27, %cs_value_23
-  %alu_154 = zext i1 %cmp_le_155 to i64
-  %alu_156 = sub i64 %cs_value_23, %cs_value_27
-  %alu_157 = sub i64 %cs_value_27, %cs_value_23
-  %sel_cond_158 = icmp ne i64 %alu_154, 0
-  %sel_159 = select i1 %sel_cond_158, i64 %alu_156, i64 %alu_157
-  %alu_160 = lshr i64 %cs_value_31, 32
-  %cmp_lt_162 = icmp ult i64 0, %alu_160
-  %alu_161 = zext i1 %cmp_lt_162 to i64
-  %alu_163 = lshr i64 %cs_value_31, 32
-  %sel_cond_164 = icmp ne i64 %alu_161, 0
-  %sel_165 = select i1 %sel_cond_164, i64 %alu_163, i64 1
-  %alu_166 = and i64 %sel_165, 31
-  %sh_amt_168 = and i64 %alu_166, 63
-  %alu_167 = lshr i64 %sel_159, %sh_amt_168
-  %alu_169 = sub i64 %alu_153, %alu_167
-  %sel_cond_170 = icmp ne i64 %alu_145, 0
-  %sel_171 = select i1 %sel_cond_170, i64 %sel_152, i64 %alu_169
-  %sel_cond_172 = icmp ne i64 %alu_120, 0
-  %sel_173 = select i1 %sel_cond_172, i64 0, i64 %sel_171
-  %alu_174 = sub i64 0, %sel_173
-  %sel_cond_175 = icmp ne i64 %alu_32, 0
-  %sel_176 = select i1 %sel_cond_175, i64 %sel_103, i64 %alu_174
-  %p_out_177 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %sel_176, ptr %p_out_177, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_178 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_178
+  %alu_147 = sub i64 %cs_value_21, %cs_value_25
+  %alu_148 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_149 = icmp ne i64 %alu_145, 0
+  %sel_150 = select i1 %sel_cond_149, i64 %alu_147, i64 %alu_148
+  %alu_151 = and i64 %cs_value_29, 2147483647
+  %cmp_le_153 = icmp ule i64 %cs_value_25, %cs_value_21
+  %alu_152 = zext i1 %cmp_le_153 to i64
+  %alu_154 = sub i64 %cs_value_21, %cs_value_25
+  %alu_155 = sub i64 %cs_value_25, %cs_value_21
+  %sel_cond_156 = icmp ne i64 %alu_152, 0
+  %sel_157 = select i1 %sel_cond_156, i64 %alu_154, i64 %alu_155
+  %alu_158 = lshr i64 %cs_value_29, 32
+  %cmp_lt_160 = icmp ult i64 0, %alu_158
+  %alu_159 = zext i1 %cmp_lt_160 to i64
+  %alu_161 = lshr i64 %cs_value_29, 32
+  %sel_cond_162 = icmp ne i64 %alu_159, 0
+  %sel_163 = select i1 %sel_cond_162, i64 %alu_161, i64 1
+  %alu_164 = and i64 %sel_163, 31
+  %sh_amt_166 = and i64 %alu_164, 63
+  %alu_165 = lshr i64 %sel_157, %sh_amt_166
+  %alu_167 = sub i64 %alu_151, %alu_165
+  %sel_cond_168 = icmp ne i64 %alu_143, 0
+  %sel_169 = select i1 %sel_cond_168, i64 %sel_150, i64 %alu_167
+  %sel_cond_170 = icmp ne i64 %alu_118, 0
+  %sel_171 = select i1 %sel_cond_170, i64 0, i64 %sel_169
+  %alu_172 = sub i64 0, %sel_171
+  %sel_cond_173 = icmp ne i64 %alu_30, 0
+  %sel_174 = select i1 %sel_cond_173, i64 %sel_101, i64 %alu_172
+  %p_out_175 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sel_174, ptr %p_out_175, align 8
+  %par_iv_next_176 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_176, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_177 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_177
 }
 
-; LNIRDecl: down2x2_fused_eq_simd (assurance=TranslationValidated, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: down2x2_fused_eq_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @down2x2_fused_eq_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1, ptr noalias noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3535,55 +3366,54 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v4, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %ldp_28 = load ptr, ptr %slot_v2, align 8
-  %cs_ptr_29 = getelementptr inbounds i64, ptr %ldp_28, i64 3
-  %cs_at_30 = getelementptr inbounds i64, ptr %cs_ptr_29, i64 %par_iv_15
-  %cs_value_31 = load i64, ptr %cs_at_30, align 8
-  %alu_32 = add i64 %cs_value_23, %cs_value_27
-  %alu_33 = add i64 %alu_32, 2
-  %alu_34 = lshr i64 %alu_33, 2
-  %alu_35 = sub i64 %alu_34, 128
-  %fma_mul_36 = mul i64 %alu_35, %cs_value_31
-  %fma_add_37 = add i64 %fma_mul_36, 128
-  %alu_38 = shl i64 %fma_add_37, 32
-  %alu_39 = ashr i64 %alu_38, 32
-  %alu_40 = ashr i64 %alu_39, 8
-  %alu_41 = add i64 %alu_40, 128
-  %p_out_42 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_41, ptr %p_out_42, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_43 = load ptr, ptr %slot_v4, align 8
-  ret ptr %ldp_43
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %ldp_26 = load ptr, ptr %slot_v2, align 8
+  %cs_ptr_27 = getelementptr inbounds i64, ptr %ldp_26, i64 3
+  %cs_at_28 = getelementptr inbounds i64, ptr %cs_ptr_27, i64 %par_iv_14
+  %cs_value_29 = load i64, ptr %cs_at_28, align 8
+  %alu_30 = add i64 %cs_value_21, %cs_value_25
+  %alu_31 = add i64 %alu_30, 2
+  %alu_32 = lshr i64 %alu_31, 2
+  %alu_33 = sub i64 %alu_32, 128
+  %fma_mul_34 = mul i64 %alu_33, %cs_value_29
+  %fma_add_35 = add i64 %fma_mul_34, 128
+  %alu_36 = shl i64 %fma_add_35, 32
+  %alu_37 = ashr i64 %alu_36, 32
+  %alu_38 = ashr i64 %alu_37, 8
+  %alu_39 = add i64 %alu_38, 128
+  %p_out_40 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_39, ptr %p_out_40, align 8
+  %par_iv_next_41 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_41, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_42 = load ptr, ptr %slot_v4, align 8
+  ret ptr %ldp_42
 }
 
-; LNIRDecl: down2x2_fused_brightness_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: down2x2_fused_brightness_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @down2x2_fused_brightness_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3606,57 +3436,56 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %alu_28 = add i64 %cs_value_23, %cs_value_27
-  %alu_29 = shl i64 %alu_28, 32
-  %alu_30 = ashr i64 %alu_29, 32
-  %cmp_le_32 = icmp ule i64 %alu_30, 255
-  %alu_31 = zext i1 %cmp_le_32 to i64
-  %alu_33 = add i64 %cs_value_23, %cs_value_27
-  %alu_34 = shl i64 %alu_33, 32
-  %alu_35 = ashr i64 %alu_34, 32
-  %alu_36 = add i64 %cs_value_23, %cs_value_27
-  %alu_37 = shl i64 %alu_36, 32
-  %alu_38 = ashr i64 %alu_37, 32
-  %alu_39 = lshr i64 %alu_38, 63
-  %sel_cond_40 = icmp ne i64 %alu_39, 0
-  %sel_41 = select i1 %sel_cond_40, i64 0, i64 255
-  %sel_cond_42 = icmp ne i64 %alu_31, 0
-  %sel_43 = select i1 %sel_cond_42, i64 %alu_35, i64 %sel_41
-  %p_out_44 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %sel_43, ptr %p_out_44, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_45 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_45
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %alu_26 = add i64 %cs_value_21, %cs_value_25
+  %alu_27 = shl i64 %alu_26, 32
+  %alu_28 = ashr i64 %alu_27, 32
+  %cmp_le_30 = icmp ule i64 %alu_28, 255
+  %alu_29 = zext i1 %cmp_le_30 to i64
+  %alu_31 = add i64 %cs_value_21, %cs_value_25
+  %alu_32 = shl i64 %alu_31, 32
+  %alu_33 = ashr i64 %alu_32, 32
+  %alu_34 = add i64 %cs_value_21, %cs_value_25
+  %alu_35 = shl i64 %alu_34, 32
+  %alu_36 = ashr i64 %alu_35, 32
+  %alu_37 = lshr i64 %alu_36, 63
+  %sel_cond_38 = icmp ne i64 %alu_37, 0
+  %sel_39 = select i1 %sel_cond_38, i64 0, i64 255
+  %sel_cond_40 = icmp ne i64 %alu_29, 0
+  %sel_41 = select i1 %sel_cond_40, i64 %alu_33, i64 %sel_39
+  %p_out_42 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sel_41, ptr %p_out_42, align 8
+  %par_iv_next_43 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_43, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_44 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_44
 }
 
-; LNIRDecl: yuv420p_studio_range_simd (assurance=VerifiedKernelProof, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: yuv420p_studio_range_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @yuv420p_studio_range_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3679,60 +3508,59 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %alu_28 = and i64 %cs_value_27, 1
-  %cmp_lt_30 = icmp ult i64 %cs_value_23, 16
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %alu_26 = and i64 %cs_value_25, 1
+  %cmp_lt_28 = icmp ult i64 %cs_value_21, 16
+  %alu_27 = zext i1 %cmp_lt_28 to i64
+  %cmp_lt_30 = icmp ult i64 240, %cs_value_21
   %alu_29 = zext i1 %cmp_lt_30 to i64
-  %cmp_lt_32 = icmp ult i64 240, %cs_value_23
-  %alu_31 = zext i1 %cmp_lt_32 to i64
-  %sel_cond_33 = icmp ne i64 %alu_31, 0
-  %sel_34 = select i1 %sel_cond_33, i64 240, i64 %cs_value_23
-  %sel_cond_35 = icmp ne i64 %alu_29, 0
-  %sel_36 = select i1 %sel_cond_35, i64 16, i64 %sel_34
-  %cmp_lt_38 = icmp ult i64 %cs_value_23, 16
+  %sel_cond_31 = icmp ne i64 %alu_29, 0
+  %sel_32 = select i1 %sel_cond_31, i64 240, i64 %cs_value_21
+  %sel_cond_33 = icmp ne i64 %alu_27, 0
+  %sel_34 = select i1 %sel_cond_33, i64 16, i64 %sel_32
+  %cmp_lt_36 = icmp ult i64 %cs_value_21, 16
+  %alu_35 = zext i1 %cmp_lt_36 to i64
+  %cmp_lt_38 = icmp ult i64 235, %cs_value_21
   %alu_37 = zext i1 %cmp_lt_38 to i64
-  %cmp_lt_40 = icmp ult i64 235, %cs_value_23
-  %alu_39 = zext i1 %cmp_lt_40 to i64
-  %sel_cond_41 = icmp ne i64 %alu_39, 0
-  %sel_42 = select i1 %sel_cond_41, i64 235, i64 %cs_value_23
-  %sel_cond_43 = icmp ne i64 %alu_37, 0
-  %sel_44 = select i1 %sel_cond_43, i64 16, i64 %sel_42
-  %sel_cond_45 = icmp ne i64 %alu_28, 0
-  %sel_46 = select i1 %sel_cond_45, i64 %sel_36, i64 %sel_44
-  %p_out_47 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %sel_46, ptr %p_out_47, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_48 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_48
+  %sel_cond_39 = icmp ne i64 %alu_37, 0
+  %sel_40 = select i1 %sel_cond_39, i64 235, i64 %cs_value_21
+  %sel_cond_41 = icmp ne i64 %alu_35, 0
+  %sel_42 = select i1 %sel_cond_41, i64 16, i64 %sel_40
+  %sel_cond_43 = icmp ne i64 %alu_26, 0
+  %sel_44 = select i1 %sel_cond_43, i64 %sel_34, i64 %sel_42
+  %p_out_45 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %sel_44, ptr %p_out_45, align 8
+  %par_iv_next_46 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_46, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_47 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_47
 }
 
-; LNIRDecl: bt2020_to_bt709_uv_simd (assurance=TranslationValidated, isGpuCand=true, rcMode=LeanNative.IR.RcMode.atomic, isaMask=257)
+; LNIRDecl: bt2020_to_bt709_uv_simd (assurance=VerifiedKernelProof, isGpuCand=true)
 define dso_local ptr @bt2020_to_bt709_uv_simd(ptr noalias noundef %arg_v0, ptr noalias noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca ptr, align 8
@@ -3755,105 +3583,104 @@ entry:
   %ldp_4 = load ptr, ptr %slot_v0, align 8
   %ldp_5 = load ptr, ptr %slot_v1, align 8
   ; certified chunk-partition & exclusive output invariant: leannative_verify_parfor_chunk_partition
-  %par_out_6 = call ptr @lean_native_ensure_exclusive_uninit(ptr %ldp_4)
+  %par_out_6 = call ptr @lean_native_ensure_exclusive(ptr %ldp_4)
   store ptr %par_out_6, ptr %slot_v3, align 8
   %par_out_data_7 = getelementptr inbounds i64, ptr %par_out_6, i64 3
   %par_in0_data_8 = getelementptr inbounds i64, ptr %ldp_4, i64 3
   %par_in1_data_9 = getelementptr inbounds i64, ptr %ldp_5, i64 3
-  br label %par_prehdr_10
-par_prehdr_10:
-  br label %par_cond_11
-par_cond_11:
-  %par_iv_15 = phi i64 [ 0, %par_prehdr_10 ], [ %par_iv_next_16, %par_latch_13 ]
-  %par_cmp_17 = icmp ult i64 %par_iv_15, %ld_3
-  br i1 %par_cmp_17, label %par_body_12, label %par_exit_14
-par_body_12:
-  %p_in0_18 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_15
-  %v_in0_19 = load i64, ptr %p_in0_18, align 8
-  %ldp_20 = load ptr, ptr %slot_v0, align 8
-  %cs_ptr_21 = getelementptr inbounds i64, ptr %ldp_20, i64 3
-  %cs_at_22 = getelementptr inbounds i64, ptr %cs_ptr_21, i64 %par_iv_15
-  %cs_value_23 = load i64, ptr %cs_at_22, align 8
-  %ldp_24 = load ptr, ptr %slot_v1, align 8
-  %cs_ptr_25 = getelementptr inbounds i64, ptr %ldp_24, i64 3
-  %cs_at_26 = getelementptr inbounds i64, ptr %cs_ptr_25, i64 %par_iv_15
-  %cs_value_27 = load i64, ptr %cs_at_26, align 8
-  %alu_28 = sub i64 %cs_value_23, 128
-  %alu_29 = sub i64 %cs_value_27, 128
-  %alu_30 = mul i64 %alu_29, 986
-  %fma_mul_31 = mul i64 %alu_28, 18446744073709551574
-  %fma_add_32 = add i64 %fma_mul_31, %alu_30
-  %alu_33 = add i64 %fma_add_32, 512
-  %alu_34 = ashr i64 %alu_33, 10
-  %alu_35 = add i64 %alu_34, 128
-  %cmp_le_37 = icmp ule i64 %alu_35, 255
-  %alu_36 = zext i1 %cmp_le_37 to i64
-  %alu_38 = sub i64 %cs_value_23, 128
-  %alu_39 = sub i64 %cs_value_27, 128
-  %alu_40 = mul i64 %alu_39, 986
-  %fma_mul_41 = mul i64 %alu_38, 18446744073709551574
-  %fma_add_42 = add i64 %fma_mul_41, %alu_40
-  %alu_43 = add i64 %fma_add_42, 512
-  %alu_44 = ashr i64 %alu_43, 10
-  %alu_45 = add i64 %alu_44, 128
-  %alu_46 = sub i64 %cs_value_23, 128
-  %alu_47 = sub i64 %cs_value_27, 128
-  %alu_48 = mul i64 %alu_47, 986
-  %fma_mul_49 = mul i64 %alu_46, 18446744073709551574
-  %fma_add_50 = add i64 %fma_mul_49, %alu_48
-  %alu_51 = add i64 %fma_add_50, 512
-  %alu_52 = ashr i64 %alu_51, 10
-  %alu_53 = add i64 %alu_52, 128
-  %alu_54 = lshr i64 %alu_53, 63
-  %sel_cond_55 = icmp ne i64 %alu_54, 0
-  %sel_56 = select i1 %sel_cond_55, i64 0, i64 255
-  %sel_cond_57 = icmp ne i64 %alu_36, 0
-  %sel_58 = select i1 %sel_cond_57, i64 %alu_45, i64 %sel_56
-  %alu_59 = shl i64 %sel_58, 8
-  %alu_60 = sub i64 %cs_value_23, 128
-  %alu_61 = sub i64 %cs_value_27, 128
-  %alu_62 = mul i64 %alu_61, 18446744073709551542
-  %fma_mul_63 = mul i64 %alu_60, 1004
-  %fma_add_64 = add i64 %fma_mul_63, %alu_62
-  %alu_65 = add i64 %fma_add_64, 512
-  %alu_66 = ashr i64 %alu_65, 10
-  %alu_67 = add i64 %alu_66, 128
-  %cmp_le_69 = icmp ule i64 %alu_67, 255
-  %alu_68 = zext i1 %cmp_le_69 to i64
-  %alu_70 = sub i64 %cs_value_23, 128
-  %alu_71 = sub i64 %cs_value_27, 128
-  %alu_72 = mul i64 %alu_71, 18446744073709551542
-  %fma_mul_73 = mul i64 %alu_70, 1004
-  %fma_add_74 = add i64 %fma_mul_73, %alu_72
-  %alu_75 = add i64 %fma_add_74, 512
-  %alu_76 = ashr i64 %alu_75, 10
-  %alu_77 = add i64 %alu_76, 128
-  %alu_78 = sub i64 %cs_value_23, 128
-  %alu_79 = sub i64 %cs_value_27, 128
-  %alu_80 = mul i64 %alu_79, 18446744073709551542
-  %fma_mul_81 = mul i64 %alu_78, 1004
-  %fma_add_82 = add i64 %fma_mul_81, %alu_80
-  %alu_83 = add i64 %fma_add_82, 512
-  %alu_84 = ashr i64 %alu_83, 10
-  %alu_85 = add i64 %alu_84, 128
-  %alu_86 = lshr i64 %alu_85, 63
-  %sel_cond_87 = icmp ne i64 %alu_86, 0
-  %sel_88 = select i1 %sel_cond_87, i64 0, i64 255
-  %sel_cond_89 = icmp ne i64 %alu_68, 0
-  %sel_90 = select i1 %sel_cond_89, i64 %alu_77, i64 %sel_88
-  %alu_91 = or i64 %alu_59, %sel_90
-  %p_out_92 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_15
-  store i64 %alu_91, ptr %p_out_92, align 8
-  br label %par_latch_13
-par_latch_13:
-  %par_iv_next_16 = add nuw nsw i64 %par_iv_15, 1
-  br label %par_cond_11, !llvm.loop !0
-par_exit_14:
-  %ldp_93 = load ptr, ptr %slot_v3, align 8
-  ret ptr %ldp_93
+  %par_iv_slot_13 = alloca i64, align 8
+  store i64 0, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10
+par_cond_10:
+  %par_iv_14 = load i64, ptr %par_iv_slot_13, align 8
+  %par_cmp_15 = icmp ult i64 %par_iv_14, %ld_3
+  br i1 %par_cmp_15, label %par_body_11, label %par_exit_12
+par_body_11:
+  %p_in0_16 = getelementptr inbounds i64, ptr %par_in0_data_8, i64 %par_iv_14
+  %v_in0_17 = load i64, ptr %p_in0_16, align 8
+  %ldp_18 = load ptr, ptr %slot_v0, align 8
+  %cs_ptr_19 = getelementptr inbounds i64, ptr %ldp_18, i64 3
+  %cs_at_20 = getelementptr inbounds i64, ptr %cs_ptr_19, i64 %par_iv_14
+  %cs_value_21 = load i64, ptr %cs_at_20, align 8
+  %ldp_22 = load ptr, ptr %slot_v1, align 8
+  %cs_ptr_23 = getelementptr inbounds i64, ptr %ldp_22, i64 3
+  %cs_at_24 = getelementptr inbounds i64, ptr %cs_ptr_23, i64 %par_iv_14
+  %cs_value_25 = load i64, ptr %cs_at_24, align 8
+  %alu_26 = sub i64 %cs_value_21, 128
+  %alu_27 = sub i64 %cs_value_25, 128
+  %alu_28 = mul i64 %alu_27, 2743
+  %fma_mul_29 = mul i64 %alu_26, 30
+  %fma_add_30 = add i64 %fma_mul_29, %alu_28
+  %alu_31 = add i64 %fma_add_30, 512
+  %alu_32 = ashr i64 %alu_31, 10
+  %alu_33 = add i64 %alu_32, 128
+  %cmp_le_35 = icmp ule i64 %alu_33, 255
+  %alu_34 = zext i1 %cmp_le_35 to i64
+  %alu_36 = sub i64 %cs_value_21, 128
+  %alu_37 = sub i64 %cs_value_25, 128
+  %alu_38 = mul i64 %alu_37, 2743
+  %fma_mul_39 = mul i64 %alu_36, 30
+  %fma_add_40 = add i64 %fma_mul_39, %alu_38
+  %alu_41 = add i64 %fma_add_40, 512
+  %alu_42 = ashr i64 %alu_41, 10
+  %alu_43 = add i64 %alu_42, 128
+  %alu_44 = sub i64 %cs_value_21, 128
+  %alu_45 = sub i64 %cs_value_25, 128
+  %alu_46 = mul i64 %alu_45, 2743
+  %fma_mul_47 = mul i64 %alu_44, 30
+  %fma_add_48 = add i64 %fma_mul_47, %alu_46
+  %alu_49 = add i64 %fma_add_48, 512
+  %alu_50 = ashr i64 %alu_49, 10
+  %alu_51 = add i64 %alu_50, 128
+  %alu_52 = lshr i64 %alu_51, 63
+  %sel_cond_53 = icmp ne i64 %alu_52, 0
+  %sel_54 = select i1 %sel_cond_53, i64 0, i64 255
+  %sel_cond_55 = icmp ne i64 %alu_34, 0
+  %sel_56 = select i1 %sel_cond_55, i64 %alu_43, i64 %sel_54
+  %alu_57 = shl i64 %sel_56, 8
+  %alu_58 = sub i64 %cs_value_21, 128
+  %alu_59 = sub i64 %cs_value_25, 128
+  %alu_60 = mul i64 %alu_59, 330
+  %fma_mul_61 = mul i64 %alu_58, 2341
+  %fma_add_62 = add i64 %fma_mul_61, %alu_60
+  %alu_63 = add i64 %fma_add_62, 512
+  %alu_64 = ashr i64 %alu_63, 10
+  %alu_65 = add i64 %alu_64, 128
+  %cmp_le_67 = icmp ule i64 %alu_65, 255
+  %alu_66 = zext i1 %cmp_le_67 to i64
+  %alu_68 = sub i64 %cs_value_21, 128
+  %alu_69 = sub i64 %cs_value_25, 128
+  %alu_70 = mul i64 %alu_69, 330
+  %fma_mul_71 = mul i64 %alu_68, 2341
+  %fma_add_72 = add i64 %fma_mul_71, %alu_70
+  %alu_73 = add i64 %fma_add_72, 512
+  %alu_74 = ashr i64 %alu_73, 10
+  %alu_75 = add i64 %alu_74, 128
+  %alu_76 = sub i64 %cs_value_21, 128
+  %alu_77 = sub i64 %cs_value_25, 128
+  %alu_78 = mul i64 %alu_77, 330
+  %fma_mul_79 = mul i64 %alu_76, 2341
+  %fma_add_80 = add i64 %fma_mul_79, %alu_78
+  %alu_81 = add i64 %fma_add_80, 512
+  %alu_82 = ashr i64 %alu_81, 10
+  %alu_83 = add i64 %alu_82, 128
+  %alu_84 = lshr i64 %alu_83, 63
+  %sel_cond_85 = icmp ne i64 %alu_84, 0
+  %sel_86 = select i1 %sel_cond_85, i64 0, i64 255
+  %sel_cond_87 = icmp ne i64 %alu_66, 0
+  %sel_88 = select i1 %sel_cond_87, i64 %alu_75, i64 %sel_86
+  %alu_89 = or i64 %alu_57, %sel_88
+  %p_out_90 = getelementptr inbounds i64, ptr %par_out_data_7, i64 %par_iv_14
+  store i64 %alu_89, ptr %p_out_90, align 8
+  %par_iv_next_91 = add nuw nsw i64 %par_iv_14, 1
+  store i64 %par_iv_next_91, ptr %par_iv_slot_13, align 8
+  br label %par_cond_10, !llvm.loop !0
+par_exit_12:
+  %ldp_92 = load ptr, ptr %slot_v3, align 8
+  ret ptr %ldp_92
 }
 
-; LNIRDecl: lnir_px_down2x2 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_down2x2 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_down2x2(i64 noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -3869,7 +3696,7 @@ entry:
   ret i64 %ld_3
 }
 
-; LNIRDecl: lnir_px_down2x2_fused_eq_u8 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_down2x2_fused_eq_u8 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_down2x2_fused_eq_u8(i64 noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -3932,7 +3759,7 @@ entry:
   ret i64 %ld_29
 }
 
-; LNIRDecl: lnir_px_down3x3_u8 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_down3x3_u8 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_down3x3_u8(i64 noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -3949,7 +3776,7 @@ entry:
   ret i64 %ld_4
 }
 
-; LNIRDecl: lnir_px_down3x3_u16 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_down3x3_u16 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_down3x3_u16(i64 noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -3965,7 +3792,7 @@ entry:
   ret i64 %ld_3
 }
 
-; LNIRDecl: lnir_px_down3to2_u8 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_down3to2_u8 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_down3to2_u8(i64 noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2, i64 noundef %arg_v3, i64 noundef %arg_v4, i64 noundef %arg_v5) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4042,7 +3869,7 @@ entry:
   ret i64 %ld_40
 }
 
-; LNIRDecl: lnir_px_down3to2_u16_clamp10 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_down3to2_u16_clamp10 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_down3to2_u16_clamp10(i64 noundef %arg_v0, i64 noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4072,7 +3899,7 @@ entry:
   ret i64 %ld_11
 }
 
-; LNIRDecl: lnir_px_av1_cdef_tap (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_av1_cdef_tap (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_av1_cdef_tap(i64 noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2, i64 noundef %arg_v3) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4166,7 +3993,7 @@ entry:
   ret i64 %ld_54
 }
 
-; LNIRDecl: lnir_px_av1_cdef_filter4_u8 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_av1_cdef_filter4_u8 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_av1_cdef_filter4_u8(i64 noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2, i64 noundef %arg_v3, i64 noundef %arg_v4) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4223,7 +4050,7 @@ entry:
   ret i64 %ld_23
 }
 
-; LNIRDecl: lnir_px_bilinear_q8 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_bilinear_q8 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_bilinear_q8(i64 noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2, i64 noundef %arg_v3, i64 noundef %arg_v4, i64 noundef %arg_v5) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4290,7 +4117,7 @@ entry:
   ret i64 %ld_27
 }
 
-; LNIRDecl: lnir_px_bilinear_q8_clamp10 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_bilinear_q8_clamp10 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_bilinear_q8_clamp10(i64 noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2, i64 noundef %arg_v3, i64 noundef %arg_v4, i64 noundef %arg_v5) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4366,7 +4193,7 @@ entry:
   ret i64 %ld_33
 }
 
-; LNIRDecl: lnir_px_extract_u16le_msb8 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_extract_u16le_msb8 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_extract_u16le_msb8(i64 noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4382,7 +4209,7 @@ entry:
   ret i64 %ld_3
 }
 
-; LNIRDecl: lnir_px_u16le_to_u10 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_u16le_to_u10 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_u16le_to_u10(i64 noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4397,7 +4224,7 @@ entry:
   ret i64 %ld_2
 }
 
-; LNIRDecl: lnir_px_luma_stats_pack (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_luma_stats_pack (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_luma_stats_pack(i64 noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4419,45 +4246,53 @@ entry:
   store i64 %arg_v0, ptr %slot_v0, align 8
   store i64 %arg_v1, ptr %slot_v1, align 8
   store i64 %arg_v2, ptr %slot_v2, align 8
-  %ld_0 = load i64, ptr %slot_v0, align 8
-  %ld_1 = load i64, ptr %slot_v2, align 8
-  %div_z_4 = icmp eq i64 %ld_1, 0
-  %div_rhs_3 = select i1 %div_z_4, i64 1, i64 %ld_1
-  %div_raw_5 = udiv i64 %ld_0, %div_rhs_3
-  %alu_2 = select i1 %div_z_4, i64 0, i64 %div_raw_5
-  store i64 %alu_2, ptr %slot_v3, align 8
-  %ld_6 = load i64, ptr %slot_v1, align 8
-  %ld_7 = load i64, ptr %slot_v2, align 8
-  %div_z_10 = icmp eq i64 %ld_7, 0
-  %div_rhs_9 = select i1 %div_z_10, i64 1, i64 %ld_7
-  %div_raw_11 = udiv i64 %ld_6, %div_rhs_9
-  %alu_8 = select i1 %div_z_10, i64 0, i64 %div_raw_11
-  store i64 %alu_8, ptr %slot_v4, align 8
-  %ld_12 = load i64, ptr %slot_v3, align 8
-  %ld_13 = load i64, ptr %slot_v3, align 8
-  %alu_14 = mul i64 %ld_12, %ld_13
-  store i64 %alu_14, ptr %slot_v5, align 8
-  %ld_15 = load i64, ptr %slot_v5, align 8
-  %ld_16 = load i64, ptr %slot_v4, align 8
-  %cmp_lt_18 = icmp ult i64 %ld_15, %ld_16
-  %alu_17 = zext i1 %cmp_lt_18 to i64
-  %ld_19 = load i64, ptr %slot_v4, align 8
-  %ld_20 = load i64, ptr %slot_v5, align 8
-  %alu_21 = sub i64 %ld_19, %ld_20
-  %sel_cond_22 = icmp ne i64 %alu_17, 0
-  %sel_23 = select i1 %sel_cond_22, i64 %alu_21, i64 0
-  store i64 %sel_23, ptr %slot_v6, align 8
-  %ld_24 = load i64, ptr %slot_v6, align 8
-  %alu_25 = shl i64 %ld_24, 32
-  %ld_26 = load i64, ptr %slot_v3, align 8
-  %alu_27 = and i64 %ld_26, 4294967295
-  %alu_28 = or i64 %alu_25, %alu_27
-  store i64 %alu_28, ptr %slot_v7, align 8
-  %ld_29 = load i64, ptr %slot_v7, align 8
-  ret i64 %ld_29
+  %ld_0 = load i64, ptr %slot_v2, align 8
+  %cmp_lt_2 = icmp ult i64 0, %ld_0
+  %alu_1 = zext i1 %cmp_lt_2 to i64
+  %ld_3 = load i64, ptr %slot_v0, align 8
+  %ld_4 = load i64, ptr %slot_v2, align 8
+  %div_z_7 = icmp eq i64 %ld_4, 0
+  %div_rhs_6 = select i1 %div_z_7, i64 1, i64 %ld_4
+  %alu_5 = udiv i64 %ld_3, %div_rhs_6
+  %sel_cond_8 = icmp ne i64 %alu_1, 0
+  %sel_9 = select i1 %sel_cond_8, i64 %alu_5, i64 0
+  store i64 %sel_9, ptr %slot_v3, align 8
+  %ld_10 = load i64, ptr %slot_v2, align 8
+  %cmp_lt_12 = icmp ult i64 0, %ld_10
+  %alu_11 = zext i1 %cmp_lt_12 to i64
+  %ld_13 = load i64, ptr %slot_v1, align 8
+  %ld_14 = load i64, ptr %slot_v2, align 8
+  %div_z_17 = icmp eq i64 %ld_14, 0
+  %div_rhs_16 = select i1 %div_z_17, i64 1, i64 %ld_14
+  %alu_15 = udiv i64 %ld_13, %div_rhs_16
+  %sel_cond_18 = icmp ne i64 %alu_11, 0
+  %sel_19 = select i1 %sel_cond_18, i64 %alu_15, i64 0
+  store i64 %sel_19, ptr %slot_v4, align 8
+  %ld_20 = load i64, ptr %slot_v3, align 8
+  %ld_21 = load i64, ptr %slot_v3, align 8
+  %alu_22 = mul i64 %ld_20, %ld_21
+  store i64 %alu_22, ptr %slot_v5, align 8
+  %ld_23 = load i64, ptr %slot_v5, align 8
+  %ld_24 = load i64, ptr %slot_v4, align 8
+  %cmp_lt_26 = icmp ult i64 %ld_23, %ld_24
+  %alu_25 = zext i1 %cmp_lt_26 to i64
+  %ld_27 = load i64, ptr %slot_v4, align 8
+  %ld_28 = load i64, ptr %slot_v5, align 8
+  %alu_29 = sub i64 %ld_27, %ld_28
+  %sel_cond_30 = icmp ne i64 %alu_25, 0
+  %sel_31 = select i1 %sel_cond_30, i64 %alu_29, i64 0
+  store i64 %sel_31, ptr %slot_v6, align 8
+  %ld_32 = load i64, ptr %slot_v6, align 8
+  %alu_33 = shl i64 %ld_32, 32
+  %ld_34 = load i64, ptr %slot_v3, align 8
+  %alu_35 = and i64 %ld_34, 4294967295
+  %alu_36 = or i64 %alu_33, %alu_35
+  store i64 %alu_36, ptr %slot_v7, align 8
+  %ld_37 = load i64, ptr %slot_v7, align 8
+  ret i64 %ld_37
 }
 
-; LNIRDecl: lnir_px_luma_acceptance_accum (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_luma_acceptance_accum (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_luma_acceptance_accum(i64 noundef %arg_v0, i64 noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4516,7 +4351,7 @@ entry:
   ret i64 %ld_34
 }
 
-; LNIRDecl: lnir_px_luma_acceptance_gate (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_luma_acceptance_gate (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_luma_acceptance_gate(i64 noundef %arg_v0, i64 noundef %arg_v1, i64 noundef %arg_v2, i64 noundef %arg_v3) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4551,31 +4386,144 @@ entry:
   ret i64 %ld_13
 }
 
-; LNIRDecl: lnir_px_y_studio_clamp_u8 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_y_studio_clamp_u8 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_y_studio_clamp_u8(i64 noundef %arg_v0) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
   store i64 0, ptr %slot_v0, align 8
   %slot_v1 = alloca i64, align 8
   store i64 0, ptr %slot_v1, align 8
+  %slot_v2 = alloca i64, align 8
+  store i64 0, ptr %slot_v2, align 8
+  %slot_v3 = alloca i64, align 8
+  store i64 0, ptr %slot_v3, align 8
+  %slot_v4 = alloca i64, align 8
+  store i64 0, ptr %slot_v4, align 8
+  %slot_v5 = alloca i64, align 8
+  store i64 0, ptr %slot_v5, align 8
+  %slot_v6 = alloca i64, align 8
+  store i64 0, ptr %slot_v6, align 8
+  %slot_v7 = alloca i64, align 8
+  store i64 0, ptr %slot_v7, align 8
+  %slot_v8 = alloca i64, align 8
+  store i64 0, ptr %slot_v8, align 8
+  %slot_v9 = alloca i64, align 8
+  store i64 0, ptr %slot_v9, align 8
+  %slot_v10 = alloca i64, align 8
+  store i64 0, ptr %slot_v10, align 8
+  %slot_v11 = alloca i64, align 8
+  store i64 0, ptr %slot_v11, align 8
+  %slot_v12 = alloca i64, align 8
+  store i64 0, ptr %slot_v12, align 8
   store i64 %arg_v0, ptr %slot_v0, align 8
   %ld_0 = load i64, ptr %slot_v0, align 8
   %cmp_lt_2 = icmp ult i64 %ld_0, 16
   %alu_1 = zext i1 %cmp_lt_2 to i64
   %ld_3 = load i64, ptr %slot_v0, align 8
-  %cmp_lt_5 = icmp ult i64 235, %ld_3
+  %cmp_lt_5 = icmp ult i64 180, %ld_3
   %alu_4 = zext i1 %cmp_lt_5 to i64
   %ld_6 = load i64, ptr %slot_v0, align 8
   %sel_cond_7 = icmp ne i64 %alu_4, 0
-  %sel_8 = select i1 %sel_cond_7, i64 235, i64 %ld_6
+  %sel_8 = select i1 %sel_cond_7, i64 180, i64 %ld_6
   %sel_cond_9 = icmp ne i64 %alu_1, 0
   %sel_10 = select i1 %sel_cond_9, i64 16, i64 %sel_8
   store i64 %sel_10, ptr %slot_v1, align 8
   %ld_11 = load i64, ptr %slot_v1, align 8
-  ret i64 %ld_11
+  %alu_12 = shl i64 %ld_11, 2
+  store i64 %alu_12, ptr %slot_v2, align 8
+  %ld_13 = load i64, ptr %slot_v2, align 8
+  %cmp_lt_15 = icmp ult i64 %ld_13, 256
+  %alu_14 = zext i1 %cmp_lt_15 to i64
+  %ld_16 = load i64, ptr %slot_v2, align 8
+  %cmp_lt_18 = icmp ult i64 %ld_16, 512
+  %alu_17 = zext i1 %cmp_lt_18 to i64
+  %sel_cond_19 = icmp ne i64 %alu_17, 0
+  %sel_20 = select i1 %sel_cond_19, i64 256, i64 512
+  %sel_cond_21 = icmp ne i64 %alu_14, 0
+  %sel_22 = select i1 %sel_cond_21, i64 64, i64 %sel_20
+  store i64 %sel_22, ptr %slot_v3, align 8
+  %ld_23 = load i64, ptr %slot_v2, align 8
+  %ld_24 = load i64, ptr %slot_v3, align 8
+  %alu_25 = sub i64 %ld_23, %ld_24
+  store i64 %alu_25, ptr %slot_v4, align 8
+  %ld_26 = load i64, ptr %slot_v4, align 8
+  %ld_27 = load i64, ptr %slot_v4, align 8
+  %alu_28 = mul i64 %ld_26, %ld_27
+  store i64 %alu_28, ptr %slot_v5, align 8
+  %ld_29 = load i64, ptr %slot_v5, align 8
+  %ld_30 = load i64, ptr %slot_v4, align 8
+  %alu_31 = mul i64 %ld_29, %ld_30
+  store i64 %alu_31, ptr %slot_v6, align 8
+  %ld_32 = load i64, ptr %slot_v4, align 8
+  %alu_33 = mul i64 %ld_32, 224833970
+  %alu_34 = add i64 1372392461, %alu_33
+  %ld_35 = load i64, ptr %slot_v5, align 8
+  %alu_36 = mul i64 %ld_35, 145227
+  %alu_37 = add i64 %alu_34, %alu_36
+  %ld_38 = load i64, ptr %slot_v6, align 8
+  %alu_39 = mul i64 %ld_38, 1265
+  %alu_40 = add i64 %alu_37, %alu_39
+  store i64 %alu_40, ptr %slot_v7, align 8
+  %ld_41 = load i64, ptr %slot_v4, align 8
+  %alu_42 = mul i64 %ld_41, 386541307
+  %alu_43 = add i64 58923248670, %alu_42
+  %ld_44 = load i64, ptr %slot_v5, align 8
+  %alu_45 = mul i64 %ld_44, 1064769
+  %alu_46 = add i64 %alu_43, %alu_45
+  %ld_47 = load i64, ptr %slot_v6, align 8
+  %alu_48 = mul i64 %ld_47, 2531
+  %alu_49 = sub i64 %alu_46, %alu_48
+  store i64 %alu_49, ptr %slot_v8, align 8
+  %ld_50 = load i64, ptr %slot_v4, align 8
+  %alu_51 = mul i64 %ld_50, 440414845
+  %alu_52 = add i64 184960219615, %alu_51
+  %ld_53 = load i64, ptr %slot_v6, align 8
+  %alu_54 = mul i64 %ld_53, 1060
+  %alu_55 = add i64 %alu_52, %alu_54
+  %ld_56 = load i64, ptr %slot_v5, align 8
+  %alu_57 = mul i64 %ld_56, 1173689
+  %alu_58 = sub i64 %alu_55, %alu_57
+  store i64 %alu_58, ptr %slot_v9, align 8
+  %ld_59 = load i64, ptr %slot_v2, align 8
+  %cmp_lt_61 = icmp ult i64 %ld_59, 256
+  %alu_60 = zext i1 %cmp_lt_61 to i64
+  %ld_62 = load i64, ptr %slot_v7, align 8
+  %ld_63 = load i64, ptr %slot_v2, align 8
+  %cmp_lt_65 = icmp ult i64 %ld_63, 512
+  %alu_64 = zext i1 %cmp_lt_65 to i64
+  %ld_66 = load i64, ptr %slot_v8, align 8
+  %ld_67 = load i64, ptr %slot_v9, align 8
+  %sel_cond_68 = icmp ne i64 %alu_64, 0
+  %sel_69 = select i1 %sel_cond_68, i64 %ld_66, i64 %ld_67
+  %sel_cond_70 = icmp ne i64 %alu_60, 0
+  %sel_71 = select i1 %sel_cond_70, i64 %ld_62, i64 %sel_69
+  store i64 %sel_71, ptr %slot_v10, align 8
+  %ld_72 = load i64, ptr %slot_v10, align 8
+  %alu_73 = lshr i64 %ld_72, 30
+  store i64 %alu_73, ptr %slot_v11, align 8
+  %ld_74 = load i64, ptr %slot_v2, align 8
+  %cmp_le_76 = icmp ule i64 %ld_74, 64
+  %alu_75 = zext i1 %cmp_le_76 to i64
+  %ld_77 = load i64, ptr %slot_v2, align 8
+  %cmp_le_79 = icmp ule i64 717, %ld_77
+  %alu_78 = zext i1 %cmp_le_79 to i64
+  %ld_80 = load i64, ptr %slot_v11, align 8
+  %cmp_lt_82 = icmp ult i64 219, %ld_80
+  %alu_81 = zext i1 %cmp_lt_82 to i64
+  %ld_83 = load i64, ptr %slot_v11, align 8
+  %sel_cond_84 = icmp ne i64 %alu_81, 0
+  %sel_85 = select i1 %sel_cond_84, i64 219, i64 %ld_83
+  %alu_86 = add i64 16, %sel_85
+  %sel_cond_87 = icmp ne i64 %alu_78, 0
+  %sel_88 = select i1 %sel_cond_87, i64 235, i64 %alu_86
+  %sel_cond_89 = icmp ne i64 %alu_75, 0
+  %sel_90 = select i1 %sel_cond_89, i64 16, i64 %sel_88
+  store i64 %sel_90, ptr %slot_v12, align 8
+  %ld_91 = load i64, ptr %slot_v12, align 8
+  ret i64 %ld_91
 }
 
-; LNIRDecl: lnir_px_bt2020_to_bt709_uv_u8 (assurance=VerifiedKernelProof, isGpuCand=false, rcMode=LeanNative.IR.RcMode.freestanding, isaMask=1)
+; LNIRDecl: lnir_px_bt2020_to_bt709_uv_u8 (assurance=VerifiedKernelProof, isGpuCand=false)
 define dso_local i64 @lnir_px_bt2020_to_bt709_uv_u8(i64 noundef %arg_v0, i64 noundef %arg_v1) #0 {
 entry:
   %slot_v0 = alloca i64, align 8
@@ -4605,18 +4553,18 @@ entry:
   %alu_3 = sub i64 %ld_2, 128
   store i64 %alu_3, ptr %slot_v3, align 8
   %ld_4 = load i64, ptr %slot_v2, align 8
-  %alu_5 = mul i64 %ld_4, 1004
+  %alu_5 = mul i64 %ld_4, 2341
   %ld_6 = load i64, ptr %slot_v3, align 8
-  %alu_7 = mul i64 %ld_6, 18446744073709551542
+  %alu_7 = mul i64 %ld_6, 330
   %alu_8 = add i64 %alu_5, %alu_7
   %alu_9 = add i64 %alu_8, 512
   %alu_10 = ashr i64 %alu_9, 10
   %alu_11 = add i64 %alu_10, 128
   store i64 %alu_11, ptr %slot_v4, align 8
   %ld_12 = load i64, ptr %slot_v2, align 8
-  %alu_13 = mul i64 %ld_12, 18446744073709551574
+  %alu_13 = mul i64 %ld_12, 30
   %ld_14 = load i64, ptr %slot_v3, align 8
-  %alu_15 = mul i64 %ld_14, 986
+  %alu_15 = mul i64 %ld_14, 2743
   %alu_16 = add i64 %alu_13, %alu_15
   %alu_17 = add i64 %alu_16, 512
   %alu_18 = ashr i64 %alu_17, 10
@@ -5135,7 +5083,7 @@ entry:
   ret ptr %boxptr
 }
 
-attributes #0 = { nounwind uwtable }
+attributes #0 = { nounwind uwtable "target-cpu"="x86-64-v3" "target-features"="+pclmul,+avx2" }
 attributes #1 = { noinline nounwind optnone uwtable }
 attributes #2 = { nocallback nofree nosync nounwind willreturn memory(none) }
 

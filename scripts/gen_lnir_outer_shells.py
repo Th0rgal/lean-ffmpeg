@@ -1256,15 +1256,18 @@ def gen_all_outer_shells() -> str:
 
 def splice_llvm_module(raw_ir: str, arch: str) -> str:
     start_marker = "define weak_odr dso_local void @lean_native_swscale_down2x2_u8("
-    if arch == "x86_64":
-        end_marker = "; LNIRDecl: swscale_luma_gain_bias_simd"
-    elif arch == "arm64":
-        end_marker = "define weak_odr dso_local i8 @leansys_select_isa("
-    else:
+    if arch not in ("x86_64", "arm64"):
         raise ValueError(f"unsupported arch: {arch}")
-    i0 = raw_ir.find(start_marker)
+    isa_marker = "define weak_odr dso_local i8 @leansys_select_isa("
+    decl_marker = "; LNIRDecl: swscale_luma_gain_bias_simd"
+    end_marker = isa_marker if (arch == "arm64" and isa_marker in raw_ir) else decl_marker
     i1 = raw_ir.find(end_marker)
-    if i0 < 0 or i1 < 0 or i1 <= i0:
+    i0 = raw_ir.find(start_marker)
+    if i1 < 0:
+        raise RuntimeError(f"failed to locate end marker in {arch} LLVM IR")
+    if i0 < 0:
+        i0 = i1
+    elif i1 <= i0:
         raise RuntimeError(f"failed to locate splice markers in {arch} LLVM IR")
     prefix = raw_ir[:i0]
     suffix = raw_ir[i1:]
