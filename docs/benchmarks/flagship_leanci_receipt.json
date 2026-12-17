@@ -1,0 +1,223 @@
+{
+  "schema": "lean-ffmpeg/bench_vs_ffmpeg/v1",
+  "label": "lean.ci VM (large: 8 vCPU AMD Ryzen 9 9950X3D / 32 GiB RAM)",
+  "generated_utc": "2026-12-16T12:46:49Z",
+  "methodology": {
+    "pairs": 11,
+    "warmups": 3,
+    "interleave": "even pairs run lffmpeg then ffmpeg; odd pairs run ffmpeg then lffmpeg",
+    "lffmpeg_env": {
+      "PATH": "/nonexistent"
+    },
+    "staging_dir": "/tmp",
+    "fixture": {
+      "width": 3840,
+      "height": 2160,
+      "fps": 25,
+      "frames": 30,
+      "pix_fmt": "yuv420p",
+      "container": "yuv4mpegpipe",
+      "bytes": 373248180,
+      "content": "deterministic PQ-like luma ramp, specular bands, checker edges, BT.2020-style chroma gradients"
+    },
+    "exploratory": false
+  },
+  "hardware": {
+    "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+    "physical_cores": 8,
+    "logical_cpus": 8,
+    "simd_flags": [
+      "sse4_2",
+      "avx",
+      "avx2",
+      "fma",
+      "avx512f",
+      "avx512bw",
+      "avx512vl"
+    ],
+    "ram_gib": 31.3,
+    "kernel": "Linux 7.0.0-38-generic x86_64",
+    "os": "Ubuntu 26.04 LTS"
+  },
+  "versions": {
+    "ffmpeg": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+    "lffmpeg": "lffmpeg version 0.4.0-LeanAV (lean-ffmpeg, Lean 4.36.0, Standalone Zero-Exec)",
+    "lean_toolchain": "leanprover/lean4:v4.36.0",
+    "lean_ffmpeg_commit": "5f17876",
+    "python": "3.14.4"
+  },
+  "results": [
+    {
+      "suite": "4k_hdr_to_1080p_sdr_y4m",
+      "lffmpeg_cmd": "/var/lib/orb-node/work/9e229c17-b69c-4e7d-8f7a-75478ec28e93/repos/lean-ffmpeg/.lake/build/bin/lffmpeg -y -i /tmp/lffmpeg-bench-lck6gtnx/in_4k.y4m -vf scale=1920:1080,tonemap=reinhard,colorspace=bt709 /tmp/lffmpeg-bench-lck6gtnx/4k_hdr_to_1080p_sdr_y4m_lffmpeg.y4m",
+      "ffmpeg_cmd": "/var/lib/orb-node/work/9e229c17-b69c-4e7d-8f7a-75478ec28e93/ffmpeg-static/ffmpeg -hide_banner -loglevel error -nostdin -y -i /tmp/lffmpeg-bench-lck6gtnx/in_4k.y4m -vf scale=1920:1080,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=reinhard:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p /tmp/lffmpeg-bench-lck6gtnx/4k_hdr_to_1080p_sdr_y4m_ffmpeg.y4m",
+      "lffmpeg": {
+        "median_ms": 95.31,
+        "mean_ms": 99.17,
+        "min_ms": 87.69,
+        "max_ms": 152.2,
+        "stdev_ms": 18.01,
+        "cv_pct": 18.16,
+        "fps": 314.8,
+        "samples_ms": [
+          93.21,
+          96.22,
+          95.31,
+          87.69,
+          91.24,
+          96.55,
+          87.96,
+          92.43,
+          152.2,
+          99.57,
+          98.54
+        ]
+      },
+      "ffmpeg": {
+        "median_ms": 412.39,
+        "mean_ms": 464.89,
+        "min_ms": 263.18,
+        "max_ms": 925.67,
+        "stdev_ms": 197.83,
+        "cv_pct": 42.55,
+        "fps": 72.7,
+        "samples_ms": [
+          263.18,
+          293.9,
+          359.22,
+          682.1,
+          412.39,
+          384.07,
+          514.88,
+          274.93,
+          511.79,
+          491.66,
+          925.67
+        ]
+      },
+      "speedup_median": 4.327,
+      "cv_gate_3pct_ok": false,
+      "lffmpeg_output": {
+        "header": "YUV4MPEG2 W1920 H1080 F25:1 Ip A0:0 C420mpeg2",
+        "width": 1920,
+        "height": 1080,
+        "frames": 30,
+        "bytes": 93312226,
+        "luma_mean_f0": 144.604,
+        "luma_variance_f0": 4669.884,
+        "sha256_16": "d452502c5743cdac",
+        "ffprobe": {
+          "ok": true,
+          "width": 1920,
+          "height": 1080,
+          "pix_fmt": "yuv420p",
+          "frames": 30
+        }
+      },
+      "ffmpeg_output": {
+        "header": "YUV4MPEG2 W1920 H1080 F25:1 Ip A1:1 C420mpeg2 XYSCSS=420MPEG2 XCOLORRANGE=LIMITED",
+        "width": 1920,
+        "height": 1080,
+        "frames": 30,
+        "bytes": 93312262,
+        "luma_mean_f0": 59.518,
+        "luma_variance_f0": 2407.253,
+        "sha256_16": "62cd980e0f97e11f",
+        "ffprobe": {
+          "ok": true,
+          "width": 1920,
+          "height": 1080,
+          "pix_fmt": "yuv420p",
+          "frames": 30
+        }
+      },
+      "y_psnr_frame0_lffmpeg_vs_ffmpeg_db": 7.35
+    },
+    {
+      "suite": "4k_to_1080p_scale_y4m",
+      "lffmpeg_cmd": "/var/lib/orb-node/work/9e229c17-b69c-4e7d-8f7a-75478ec28e93/repos/lean-ffmpeg/.lake/build/bin/lffmpeg -y -i /tmp/lffmpeg-bench-lck6gtnx/in_4k.y4m -vf scale=1920:1080 /tmp/lffmpeg-bench-lck6gtnx/4k_to_1080p_scale_y4m_lffmpeg.y4m",
+      "ffmpeg_cmd": "/var/lib/orb-node/work/9e229c17-b69c-4e7d-8f7a-75478ec28e93/ffmpeg-static/ffmpeg -hide_banner -loglevel error -nostdin -y -i /tmp/lffmpeg-bench-lck6gtnx/in_4k.y4m -vf scale=1920:1080 /tmp/lffmpeg-bench-lck6gtnx/4k_to_1080p_scale_y4m_ffmpeg.y4m",
+      "lffmpeg": {
+        "median_ms": 83.71,
+        "mean_ms": 86.02,
+        "min_ms": 77.95,
+        "max_ms": 107.33,
+        "stdev_ms": 8.6,
+        "cv_pct": 9.99,
+        "fps": 358.4,
+        "samples_ms": [
+          107.33,
+          96.39,
+          83.54,
+          86.99,
+          84.29,
+          82.4,
+          83.71,
+          84.22,
+          80.06,
+          77.95,
+          79.31
+        ]
+      },
+      "ffmpeg": {
+        "median_ms": 89.17,
+        "mean_ms": 167.84,
+        "min_ms": 66.81,
+        "max_ms": 696.61,
+        "stdev_ms": 183.97,
+        "cv_pct": 109.61,
+        "fps": 336.4,
+        "samples_ms": [
+          239.53,
+          202.1,
+          123.26,
+          101.38,
+          89.17,
+          86.46,
+          66.81,
+          82.54,
+          86.68,
+          696.61,
+          71.73
+        ]
+      },
+      "speedup_median": 1.065,
+      "cv_gate_3pct_ok": false,
+      "lffmpeg_output": {
+        "header": "YUV4MPEG2 W1920 H1080 F25:1 Ip A0:0 C420mpeg2",
+        "width": 1920,
+        "height": 1080,
+        "frames": 30,
+        "bytes": 93312226,
+        "luma_mean_f0": 145.294,
+        "luma_variance_f0": 4801.664,
+        "sha256_16": "c4f978fd78ca11c4",
+        "ffprobe": {
+          "ok": true,
+          "width": 1920,
+          "height": 1080,
+          "pix_fmt": "yuv420p",
+          "frames": 30
+        }
+      },
+      "ffmpeg_output": {
+        "header": "YUV4MPEG2 W1920 H1080 F25:1 Ip A1:1 C420mpeg2 XYSCSS=420MPEG2",
+        "width": 1920,
+        "height": 1080,
+        "frames": 30,
+        "bytes": 93312242,
+        "luma_mean_f0": 145.121,
+        "luma_variance_f0": 4764.038,
+        "sha256_16": "3e115ed93eca978f",
+        "ffprobe": {
+          "ok": true,
+          "width": 1920,
+          "height": 1080,
+          "pix_fmt": "yuv420p",
+          "frames": 30
+        }
+      },
+      "y_psnr_frame0_lffmpeg_vs_ffmpeg_db": 40.63
+    }
+  ]
+}

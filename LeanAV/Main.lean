@@ -1893,23 +1893,39 @@ def refinePlanWithInput (plan : MediaPlanIR) : IO MediaPlanIR := do
   | .fallback => return demoteNativePlan plan
   | _ => return plan
 
-/-- Promote a supported lavfi CLI plan after native stream-copy refinement. -/
-def prepareUnifiedMediaPipeline (args : List String) : IO (Option (LeanAV.UnifiedPipeline.Invocation × Array LeanAV.UnifiedPipeline.Media)) := do
+/-- A unified-pipeline run computed once during plan refinement and reused for output. -/
+inductive UnifiedPrepared where
+  /-- Direct packed-buffer LNIR route (`rawvideo`/`yuv4mpegpipe` scale + tonemap + BT.709). -/
+  | packed (job : LeanAV.UnifiedPipeline.Invocation) (res : LeanAV.UnifiedPipeline.PackedResult)
+  /-- General decode -> `LavfiGraph` -> encode -> mux route. -/
+  | media (job : LeanAV.UnifiedPipeline.Invocation) (filtered : LeanAV.UnifiedPipeline.Media) (bytes : ByteArray)
+
+/-- Admit, decode, filter, and mux a unified-pipeline invocation exactly once.
+    `none` means the invocation is not served by the unified pipeline. -/
+def prepareUnifiedRun (args : List String) : IO (Option UnifiedPrepared) := do
   let some job := LeanAV.UnifiedPipeline.scan args | return none
   if job.inputs.any (fun inp => !isSafeLocalMediaPath inp.path) then return none
   if !isSafeOutputTarget job.output true (some job.options.format) then return none
   try
+    let skipAud := job.options.noAudio && job.options.filterComplex == "" && job.options.audioFilter == ""
     let mut inputs := #[]
     for inp in job.inputs do
       let bytes ← IO.FS.readBinFile inp.path
-      let skipAud := job.options.noAudio && job.options.filterComplex == "" && job.options.audioFilter == ""
+      if job.inputs.size == 1 then
+        if let some res := LeanAV.UnifiedPipeline.runPackedFastPath? job bytes then
+          return some (.packed job res)
       let some media := LeanAV.UnifiedPipeline.decode bytes inp.format inp.width inp.height inp.sampleRate inp.channels skipAud
         | return none
       inputs := inputs.push media
-    return some (job, inputs)
+    let .ok filtered := LeanAV.UnifiedPipeline.filterStreams inputs job.options | return none
+    let some bytes := LeanAV.UnifiedPipeline.mux filtered job.options | return none
+    return some (.media job filtered bytes)
   catch _ => return none
 
-def refinePlanWithInputWithArgs (plan : MediaPlanIR) (args : List String) : IO MediaPlanIR := do
+/-- Refine `plan` with input inspection; also returns the unified-pipeline result when that route is chosen,
+    so the CLI never decodes, filters, or muxes the same job twice. -/
+def refinePlanWithInputWithArgsCached (plan : MediaPlanIR) (args : List String) :
+    IO (MediaPlanIR × Option UnifiedPrepared) := do
   let refined0 ← refinePlanWithInput plan
   let refined ←
     if refined0.backend.tier == .independentVerified &&
@@ -1933,17 +1949,18 @@ def refinePlanWithInputWithArgs (plan : MediaPlanIR) (args : List String) : IO M
      (refined.backend.tier == .independentVerified &&
        (refined.backend.reasons.contains "native_stream_copy" ||
         refined.backend.reasons.contains "ffv1_v3_native_verified_codec")) then
-    return refined
-  if let some (job, media) ← prepareUnifiedMediaPipeline args then
-    if let .ok filtered := LeanAV.UnifiedPipeline.filterStreams media job.options then
-      if (LeanAV.UnifiedPipeline.mux filtered job.options).isSome then
-        return { plan with backend := {
-          tier := .independentVerified
-          delegatedContainer := false
-          fallbackAllowed := false
-          reasons := ["unified_media_pipeline"]
-        } }
-  return promoteLavfiDagPlanArgs refined args
+    return (refined, none)
+  if let some prepared ← prepareUnifiedRun args then
+    return ({ plan with backend := {
+      tier := .independentVerified
+      delegatedContainer := false
+      fallbackAllowed := false
+      reasons := ["unified_media_pipeline"]
+    } }, some prepared)
+  return (promoteLavfiDagPlanArgs refined args, none)
+
+def refinePlanWithInputWithArgs (plan : MediaPlanIR) (args : List String) : IO MediaPlanIR :=
+  return (← refinePlanWithInputWithArgsCached plan args).1
 
 /-- Run the typed lavfi DAG. `maxFrames?` limits video sources (`-frames:v`). -/
 def executeLavfiSpec (spec : String) (maxFrames? : Option Nat := none) :
@@ -2178,35 +2195,49 @@ def runInprocLavfiDagCli
     IO.println s!"\{\"ok\":true,\"mode\":\"ffmpeg-cli-inproc-lavfi\",\"tier\":\"independent_verified\",\"format\":\"{jsonEscape (if rawFmt == "" then "lavfi" else rawFmt)}\",\"frames\":{nFrames},\"samples\":{nSamples},\"output\":\"{jsonEscape outPath}\",\"out_bytes\":{outBytes.size},\"total_us\":{(t1 - t0) / 1000}}"
   return 0
 
-def runUnifiedMediaPipelineCli (cfg : CliConfig) (args : List String) : IO UInt32 := do
-  let some (job, media) ← prepareUnifiedMediaPipeline args
-    | return ← reportCliError cfg
-        "{\"ok\":false,\"mode\":\"ffmpeg-cli-unified-pipeline\",\"error\":\"input admission failed\"}"
-        "Unified media pipeline input admission failed (fail-closed)"
-  let filtered ← match LeanAV.UnifiedPipeline.filterStreams media job.options with
-    | .ok filtered => pure filtered
-    | .error err =>
-      return ← reportCliError cfg
-        (s!"\{\"ok\":false,\"mode\":\"ffmpeg-cli-unified-pipeline\",\"error\":\"{jsonEscape err}\"}") err
-  let some bytes := LeanAV.UnifiedPipeline.mux filtered job.options
-    | return ← reportCliError cfg
-        "{\"ok\":false,\"mode\":\"ffmpeg-cli-unified-pipeline\",\"error\":\"unsupported codec/container combination or encoding failure (fail-closed)\"}"
-        "Unsupported codec/container combination or encoding failure (fail-closed)"
+/-- Atomic (`.tmp` + `rename`) media writer without `fsync` or a secondary XXH64 pass.
+    Readers never observe a partial file; durability across power loss matches stock `ffmpeg`
+    (page cache only). Returns the number of bytes written. -/
+def writeMediaFileAtomicNoSync (dstPath : String) (ba : ByteArray) : IO (SysResult UInt64) := do
+  let tmpPath := dstPath ++ ".tmp"
+  match ← withFd tmpPath 4 (fun fd => writeAll fd ba false) with
+  | .error e => pure (.error e)
+  | .ok _ =>
+    match ← atomicRename tmpPath dstPath with
+    | .error e => pure (.error e)
+    | .ok () => pure (.ok ba.size.toUInt64)
+
+/-- Write a unified-pipeline result computed by `prepareUnifiedRun`. -/
+def runUnifiedPreparedCli (cfg : CliConfig) (args : List String) (prepared : UnifiedPrepared) : IO UInt32 := do
+  let (job, bytes, outW, outH, nFrames, route) := match prepared with
+    | .packed job res => (job, res.bytes, res.width, res.height, res.frames, "packed_lnir")
+    | .media job filtered bytes =>
+      let (w, h) := match filtered.video[0]? with
+        | some vf => (vf.width, vf.height)
+        | none => (0, 0)
+      (job, bytes, w, h, filtered.video.size, "media_graph")
   if job.options.format != "null" || args.contains "-n" then
     if let some rc ← checkCliOverwrite cfg args job.output then return rc
   if job.options.format != "null" then
-    match ← writeMediaFileAtomic job.output bytes with
+    let written ← match prepared with
+      | .packed .. => writeMediaFileAtomicNoSync job.output bytes
+      | .media .. => writeMediaFileAtomic job.output bytes
+    match written with
     | .ok _ => pure ()
     | .error e =>
       return ← reportCliError cfg
         (s!"\{\"ok\":false,\"mode\":\"ffmpeg-cli-unified-pipeline\",\"error\":\"{jsonEscape (reprStr e)}\"}")
         "Unified media pipeline output write failed"
-  let (outW, outH) := match filtered.video[0]? with
-    | some vf => (vf.width, vf.height)
-    | none => (0, 0)
   if cfg.jsonOutput then
-    IO.println s!"\{\"ok\":true,\"mode\":\"ffmpeg-cli-unified-pipeline\",\"tier\":\"independent_verified\",\"width\":{outW},\"height\":{outH},\"frames\":{filtered.video.size},\"out_bytes\":{bytes.size}}"
+    IO.println s!"\{\"ok\":true,\"mode\":\"ffmpeg-cli-unified-pipeline\",\"tier\":\"independent_verified\",\"route\":\"{route}\",\"width\":{outW},\"height\":{outH},\"frames\":{nFrames},\"out_bytes\":{bytes.size}}"
   return 0
+
+def runUnifiedMediaPipelineCli (cfg : CliConfig) (args : List String) : IO UInt32 := do
+  let some prepared ← prepareUnifiedRun args
+    | return ← reportCliError cfg
+        "{\"ok\":false,\"mode\":\"ffmpeg-cli-unified-pipeline\",\"error\":\"input admission failed\"}"
+        "Unified media pipeline input admission failed (fail-closed)"
+  runUnifiedPreparedCli cfg args prepared
 
 def runNativeStreamCopy (cfg : CliConfig) (plan : MediaPlanIR) (args : List String) : IO (Option UInt32) := do
   let inPath := cfg.inputs.headD ""
@@ -2551,7 +2582,7 @@ def runFFmpegCli (args : List String) : IO UInt32 := do
     IO.eprintln "Unsupported introspection flag (no runtime ffmpeg fallback)"
     return 1
   let (cfg0, ext, plan0) := parseArgsWithPlanIR args
-  let plan ← refinePlanWithInputWithArgs plan0 args
+  let (plan, prepared) ← refinePlanWithInputWithArgsCached plan0 args
   let cfg : CliConfig :=
     if cfg0.inputs.isEmpty && ext.hasLavfiInput then { cfg0 with inputs := ["lavfi_graph"] }
     else cfg0
@@ -2559,7 +2590,9 @@ def runFFmpegCli (args : List String) : IO UInt32 := do
     IO.println (serializePlanIRJson plan)
     return if (validatePlanIR plan).isOk then 0 else 1
   if plan.backend.reasons.contains "unified_media_pipeline" then
-    return ← runUnifiedMediaPipelineCli cfg args
+    return ← match prepared with
+      | some p => runUnifiedPreparedCli cfg args p
+      | none => runUnifiedMediaPipelineCli cfg args
   if !plan.errors.isEmpty then
     let allErrs := plan.errors
     if cfg.jsonOutput then

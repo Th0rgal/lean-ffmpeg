@@ -2089,7 +2089,7 @@ def runInprocTranscodeWithProbeStatsIO
       decStateRef.set stNext
       let scaled :=
         if needScale then
-          emitted.map (fun vf => LeanAV.Scale.scaleVideoFrameYuv420p vf probe.dstW probe.dstH)
+          emitted.map (fun vf => LeanAV.Scale.scaleVideoFrameYuv420pFast vf probe.dstW probe.dstH)
         else
           emitted
       return .ok scaled

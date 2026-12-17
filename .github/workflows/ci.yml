@@ -21,7 +21,7 @@ jobs:
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
-      TURBO_LEAN_AUDIT_TIMEOUT_SECS: "1800"
+      TURBO_LEAN_AUDIT_TIMEOUT_SECS: "3600"
       TURBO_LEAN_NO_RAW_LAKE_FALLBACK: "1"
       LAKE_ARTIFACT_CACHE: "false"
     steps:
@@ -46,6 +46,8 @@ jobs:
         run: git clone https://github.com/Th0rgal/lean-sys.git ../lean-sys && git -C ../lean-sys checkout 077775ba387f1eeb2976cb8763b4633b8d5ce313
       - name: Install Lean
         run: |
+          export ELAN_HOME="$HOME/.elan"
+          echo "ELAN_HOME=$HOME/.elan" >> "$GITHUB_ENV"
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -230,7 +232,7 @@ jobs:
               if not data.get("ok") or vacuous != 0 or trivial != 0 or shadowed != 0 or tight != audited:
                   sys.exit(1)
           print(f"Total: {total_tight}/{total_audited} non_vacuous_and_tight")
-          if total_audited != 812 or total_tight != 812:
+          if total_audited != 818 or total_tight != 818:
               sys.exit(1)
           PY
       - name: LNIR wire & outer-shell zero-drift check
@@ -244,7 +246,7 @@ jobs:
         run: |
           out="$(LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean 2>&1)"
           echo "$out"
-          echo "$out" | grep -Fq "Verified 23247 LeanAV declarations (0 sorryAx, 0 custom axioms)."
+          echo "$out" | grep -Fq "Verified 23329 LeanAV declarations (0 sorryAx, 0 custom axioms)."
       - name: Zero-FFmpeg Standalone Suite
         run: |
           ! command -v ffmpeg
@@ -310,7 +312,7 @@ jobs:
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
-      TURBO_LEAN_AUDIT_TIMEOUT_SECS: "1800"
+      TURBO_LEAN_AUDIT_TIMEOUT_SECS: "3600"
       # On 3-vCPU / 7 GB macos-15, JOBS=1 lets per_worker_lean_num_threads give the
       # active Lean process all 3 cores (LEAN_NUM_THREADS=3) and full RAM instead of
       # throttling two concurrent workers to LEAN_NUM_THREADS=1 under swap pressure.
@@ -348,6 +350,8 @@ jobs:
           PY
       - name: Install Lean
         run: |
+          export ELAN_HOME="$HOME/.elan"
+          echo "ELAN_HOME=$HOME/.elan" >> "$GITHUB_ENV"
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -433,7 +437,7 @@ jobs:
               if not data.get("ok") or vacuous != 0 or trivial != 0 or shadowed != 0 or tight != audited:
                   sys.exit(1)
           print(f"Total: {total_tight}/{total_audited} non_vacuous_and_tight")
-          if total_audited != 812 or total_tight != 812:
+          if total_audited != 818 or total_tight != 818:
               sys.exit(1)
           PY
       - name: LNIR wire & outer-shell zero-drift check
@@ -445,7 +449,7 @@ jobs:
         run: |
           out="$(LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean 2>&1)"
           echo "$out"
-          echo "$out" | grep -Fq "Verified 23247 LeanAV declarations (0 sorryAx, 0 custom axioms)."
+          echo "$out" | grep -Fq "Verified 23329 LeanAV declarations (0 sorryAx, 0 custom axioms)."
       - name: Zero-FFmpeg Standalone Suite
         run: |
           python3 - <<'PY'

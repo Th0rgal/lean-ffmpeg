@@ -40,3 +40,4 @@ import LeanAV.Av1MainProofs
 import LeanAV.LavfiGraph
 import LeanAV.LavfiGraphProofs
 import LeanAV.UnifiedPipeline
+import LeanAV.NativeShowcase
