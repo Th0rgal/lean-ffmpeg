@@ -2195,6 +2195,18 @@ def runInprocLavfiDagCli
     IO.println s!"\{\"ok\":true,\"mode\":\"ffmpeg-cli-inproc-lavfi\",\"tier\":\"independent_verified\",\"format\":\"{jsonEscape (if rawFmt == "" then "lavfi" else rawFmt)}\",\"frames\":{nFrames},\"samples\":{nSamples},\"output\":\"{jsonEscape outPath}\",\"out_bytes\":{outBytes.size},\"total_us\":{(t1 - t0) / 1000}}"
   return 0
 
+/-- Atomic (`.tmp` + `rename`) media writer without `fsync` or a secondary XXH64 pass.
+    Readers never observe a partial file; durability across power loss matches stock `ffmpeg`
+    (page cache only). Returns the number of bytes written. -/
+def writeMediaFileAtomicNoSync (dstPath : String) (ba : ByteArray) : IO (SysResult UInt64) := do
+  let tmpPath := dstPath ++ ".tmp"
+  match ← withFd tmpPath 4 (fun fd => writeAll fd ba false) with
+  | .error e => pure (.error e)
+  | .ok _ =>
+    match ← atomicRename tmpPath dstPath with
+    | .error e => pure (.error e)
+    | .ok () => pure (.ok ba.size.toUInt64)
+
 /-- Write a unified-pipeline result computed by `prepareUnifiedRun`. -/
 def runUnifiedPreparedCli (cfg : CliConfig) (args : List String) (prepared : UnifiedPrepared) : IO UInt32 := do
   let (job, bytes, outW, outH, nFrames, route) := match prepared with

@@ -94,7 +94,7 @@ turbo-lean cache pull || true
 export LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean'
 python3 scripts/build_turbo.py
 
-# 2. Self-test waves, FFI and LNIR kernel checks, and the axiom audit (23,334 declarations)
+# 2. Self-test waves, FFI and LNIR kernel checks, and the axiom audit (23,329 declarations)
 ./.lake/build/bin/lffmpeg self-test
 ./.lake/build/bin/lffmpeg verify-ffi
 ./.lake/build/bin/lffmpeg verify-kernels
@@ -108,7 +108,7 @@ lean scripts/check_axioms.lean
 
 ## 4. Scope and honest limits
 
-- **Experimental showcase, not a drop-in `ffmpeg` replacement.** Across 39 modules (`87,499` LOC) the Lean kernel checks `23,334` declarations with `0 sorryAx` (axioms `{propext, Quot.sound, Classical.choice}` only), and `turbo-lean audit-spec` reports `820/820` `non_vacuous_and_tight` specifications ([`docs/VERIFICATION_APPENDIX.md`](docs/VERIFICATION_APPENDIX.md)). Proofs cover specific kernels and gates, not end-to-end codec conformance.
+- **Experimental showcase, not a drop-in `ffmpeg` replacement.** Across 39 modules (`87,477` LOC) the Lean kernel checks `23,329` declarations with `0 sorryAx` (axioms `{propext, Quot.sound, Classical.choice}` only), and `turbo-lean audit-spec` reports `818/818` `non_vacuous_and_tight` specifications ([`docs/VERIFICATION_APPENDIX.md`](docs/VERIFICATION_APPENDIX.md)). Proofs cover specific kernels and gates, not end-to-end codec conformance.
 - **Where it wins and where it loses.** The fused fixed-point scale and color path beats `ffmpeg`'s float `zscale` chain on wall time, as shown above, but with a simpler tonemap curve. Plain scaling is slower, and the pure-Lean entropy and motion stages for H.264, HEVC, AV1, and FLAC are far slower than `libx264`, `libx265`, and `libdav1d` assembly.
 - **Fail-closed boundary.** 10-bit, 4:2:2, and 4:4:4 profiles (including `.y4m` `C420p10`, `C422`, `C444`, and interlaced streams), VP9/VVC, hardware acceleration (`-hwaccel`, CUDA, VAAPI, VideoToolbox), and network protocols exit non-zero by design rather than shelling out to another binary.
 

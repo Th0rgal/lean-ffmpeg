@@ -9,14 +9,14 @@ The pre-bump measurement on the same campaign under Lean `v4.35.0` was 23,201 de
 `LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean`:
 
 ```
-Verified 23334 LeanAV declarations (0 sorryAx, 0 custom axioms).
+Verified 23329 LeanAV declarations (0 sorryAx, 0 custom axioms).
 ```
 
-39 `LeanAV/*.lean` modules, 87,499 lines. Axiom allowlist: `{propext, Quot.sound, Classical.choice}`.
+39 `LeanAV/*.lean` modules, 87,477 lines. Axiom allowlist: `{propext, Quot.sound, Classical.choice}`.
 
 ## Tight specifications
 
-`turbo-lean --json audit-spec` on every `LeanAV/*.lean`: **820/820** `non_vacuous_and_tight`, 0 vacuous, 0 trivial, 0 shadowed.
+`turbo-lean --json audit-spec` on every `LeanAV/*.lean`: **818/818** `non_vacuous_and_tight`, 0 vacuous, 0 trivial, 0 shadowed.
 
 | Module | Specs |
 | :--- | ---: |
@@ -32,7 +32,7 @@ Verified 23334 LeanAV declarations (0 sorryAx, 0 custom axioms).
 | `Audio` | 35 |
 | `H264EntropyProofs` | 31 |
 | `Scale` | 28 |
-| `Bitstream` | 29 |
+| `Bitstream` | 27 |
 | `Av1MainProofs` | 26 |
 | `H264SyntaxProofs` | 26 |
 | `HevcMainProofs` | 23 |

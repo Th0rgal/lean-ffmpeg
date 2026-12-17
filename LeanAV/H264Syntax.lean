@@ -153,7 +153,7 @@ def pushBigEndianN (out : ByteArray) (val n : Nat) : Option ByteArray :=
 /-- Pure kernel-reducible sub-slice extraction `b[start .. stop)` (`ByteArray.extract` is C-opaque to `decide`). -/
 @[inline]
 def extractBytesPure (b : ByteArray) (start stop : Nat) : ByteArray :=
-  bytesDropTake b start (stop - start)
+  { data := (b.data.toList.drop start |>.take (stop - start)).toArray }
 
 /-- Pure kernel-reducible concatenation `a ++ b` (`ByteArray.append` is C-opaque to `decide`). -/
 @[inline]

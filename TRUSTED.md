@@ -23,7 +23,7 @@ that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `
 
 - **Trusted:** the kernel checks the proofs; the code generator and runtime are trusted to execute the
   checked definitions faithfully, including `@[csimp]` replacements (each backed by a kernel-checked
-  equality and allowlisted under `[csimp]` in `turbo-lean.toml`, e.g. `LeanAV.Bitstream.bytesDropTake_eq_fast`).
+  equality and allowlisted under `[csimp]` in `turbo-lean.toml`).
 - **Checked by:** `lffmpeg self-test` (55 waves), the unit suite, and the differential suite.
 
 ## `@[extern]` declarations
@@ -56,7 +56,7 @@ that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `
 `pread`/`pwrite`, file descriptors, atomic `rename`).
 
 - **Does:** thin POSIX I/O wrappers used by `LeanAV.IO` (`writeMediaFileAtomic`,
-  `writeMediaFileAtomicNoSync`, `writeMediaFileStreaming`).
+  `writeMediaFileStreaming`) and `LeanAV.Main` (`writeMediaFileAtomicNoSync`).
 - **Trusted:** the wrappers forward arguments and errors unchanged. The shim also defines
   `leansys_spawn_group` (`fork` + `execve`); `lffmpeg` does not reach it, and the zero-exec stub
   object is linked first so the spawning archive member is never extracted.

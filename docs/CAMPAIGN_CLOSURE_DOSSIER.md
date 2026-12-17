@@ -3,9 +3,9 @@
 The 2026-12-16 `lean-native` showcase update (`feat/lean-native-showcase` over `0e2c58e`) under Lean
 v4.36.0 wires the packed LNIR `rawvideo`/`.y4m` scale + tonemap + BT.709 route into the CLI, adds
 YUV4MPEG2 demux and mux, and adds the `LeanAV.NativeShowcase` cone compiled offline by `lean-native`
-v3 (`docs/benchmarks/lean_native_v3_receipt.json`). It audits **23,334 declarations with zero
-sorryAx/custom axioms** (`87,499` LOC across 39 `LeanAV/*.lean` modules) and **820/820
-`non_vacuous_and_tight` specifications** (`Bitstream`: 29, `NativeShowcase`: 6, other modules as
+v3 (`docs/benchmarks/lean_native_v3_receipt.json`). It audits **23,329 declarations with zero
+sorryAx/custom axioms** (`87,477` LOC across 39 `LeanAV/*.lean` modules) and **818/818
+`non_vacuous_and_tight` specifications** (`Bitstream`: 27, `NativeShowcase`: 6, other modules as
 listed below; `0` vacuous, `0` trivial, `0` shadowed). Paired CLI benchmarks are in
 [`BENCHMARK_EVIDENCE.md`](BENCHMARK_EVIDENCE.md).
 

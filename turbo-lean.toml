@@ -52,11 +52,6 @@ allow = [
   "LeanAV.PlanIR=LeanAV.PlanIR.ffiProbeMp4ContractC=leanav_c_ffi_probe_mp4_contract",
 ]
 
-[csimp]
-allow = [
-  "LeanAV.Bitstream.bytesDropTake_eq_fast",
-]
-
 [cache]
 url = "https://cas.lean.ci"
 auto_pull = true
