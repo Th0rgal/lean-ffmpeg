@@ -85,20 +85,54 @@ class Y4mPackedRoute(unittest.TestCase):
                     self.assertEqual(header, f"YUV4MPEG2 W{dw} H{dh} F30000:1001 Ip A0:0 C420mpeg2")
                     self.assertEqual(len(frames), 3)
 
-    def test_hdr_route_luma_is_box_average_clamped_to_studio_range(self):
+    def test_hdr_route_luma_and_chroma_match_verified_pq_reinhard_kernels(self):
+        def tonemap_pq_u8(b):
+            v = b << 2
+            if v <= 64:
+                return 16
+            if v >= 717:
+                return 235
+            if v < 256:
+                x = v - 64
+                val = 1372392461 + 224833970 * x + 145227 * x * x + 1265 * x * x * x
+            elif v < 512:
+                x = v - 256
+                val = (58923248670 + 386541307 * x + 1064769 * x * x) - 2531 * x * x * x
+            else:
+                x = v - 512
+                val = (184960219615 + 440414845 * x + 1060 * x * x * x) - 1173689 * x * x
+            return 16 + min(219, val >> 30)
+
+        def clip(n):
+            return max(0, min(255, n))
+
         src, out = self.dir / "hdr.y4m", self.dir / "hdr_out.y4m"
         write_y4m(src, 32, 16, 2)
         self.ok(["-y", "-i", str(src), "-vf", HDR_VF.format(w=16, h=8), str(out)])
         _, frames = parse_y4m(out.read_bytes())
         for k, frame in enumerate(frames):
-            y = frame_planes(32, 16, k)
+            raw = frame_planes(32, 16, k)
+            y = raw[:32 * 16]
+            u = raw[32 * 16:32 * 16 + 16 * 8]
+            v = raw[32 * 16 + 16 * 8:]
             for r in range(8):
                 for c in range(16):
                     s = y[(2 * r) * 32 + 2 * c] + y[(2 * r) * 32 + 2 * c + 1] + \
                         y[(2 * r + 1) * 32 + 2 * c] + y[(2 * r + 1) * 32 + 2 * c + 1]
-                    self.assertEqual(frame[r * 16 + c], max(16, min(235, (s + 2) >> 2)), (k, r, c))
+                    self.assertEqual(frame[r * 16 + c], tonemap_pq_u8((s + 2) >> 2), (k, r, c))
             uv = frame[16 * 8:]
             self.assertEqual(len(uv), 2 * 8 * 4)
+            out_u, out_v = uv[:32], uv[32:]
+            for r in range(4):
+                for c in range(8):
+                    su = (u[(2 * r) * 16 + 2 * c] + u[(2 * r) * 16 + 2 * c + 1] +
+                          u[(2 * r + 1) * 16 + 2 * c] + u[(2 * r + 1) * 16 + 2 * c + 1] + 2) >> 2
+                    sv = (v[(2 * r) * 16 + 2 * c] + v[(2 * r) * 16 + 2 * c + 1] +
+                          v[(2 * r + 1) * 16 + 2 * c] + v[(2 * r + 1) * 16 + 2 * c + 1] + 2) >> 2
+                    eu = clip(128 + ((2341 * (su - 128) + 330 * (sv - 128) + 512) >> 10))
+                    ev = clip(128 + ((30 * (su - 128) + 2743 * (sv - 128) + 512) >> 10))
+                    self.assertEqual(out_u[r * 8 + c], eu, (k, r, c, "u"))
+                    self.assertEqual(out_v[r * 8 + c], ev, (k, r, c, "v"))
 
     def test_rawvideo_to_y4m_and_frame_limit(self):
         src, out = self.dir / "in.yuv", self.dir / "raw_out.y4m"

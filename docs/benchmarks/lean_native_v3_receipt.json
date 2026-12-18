@@ -1,13 +1,13 @@
 {
   "schema": "lean-ffmpeg/lean_native_v3_receipt/v1",
-  "generated_utc": "2026-12-16T12:05:17Z",
+  "generated_utc": "2026-12-17T22:56:21Z",
   "lean_native": {
     "version": "lean-native v2.0.0",
     "binary": "/var/lib/sandboxed-node/a19cdce1-9244-443e-8cbe-2adbb1faeaca/repos/lean-native/.lake/build/bin/lean-native",
     "git_rev": "6cc9e8e",
     "self_test": "[lean-native v2] self-test PASSED (LNIR0 -> LLVMAst roundtrip, FastCheck, BackendMode hybrid ELF link, Wave 1 rows R1-R4)"
   },
-  "lean_ffmpeg_git_rev": "0e2c58e",
+  "lean_ffmpeg_git_rev": "5899e9f",
   "source": "LeanAV/NativeShowcase.lean",
   "module": "LeanAV.NativeShowcase",
   "commands": [
@@ -26,8 +26,8 @@
       "box3x3RecipU32 (boxed)",
       "hasZeroByteU64",
       "hasZeroByteU64 (boxed)",
-      "tonemapKneeU32",
-      "tonemapKneeU32 (boxed)",
+      "tonemapKneeU64",
+      "tonemapKneeU64 (boxed)",
       "tonemapLumaU8",
       "tonemapLumaU8 (boxed)"
     ],
@@ -41,8 +41,8 @@
   },
   "llvm_artifact": {
     "path": "docs/benchmarks/lean_native_v3_showcase_x86_64.ll",
-    "sha256": "f86b88224cf8439e3a6e7a7eae9aaf35739c2e4dbb8e7f5338a77c4af29b265a",
-    "lines": 323,
+    "sha256": "00d5c2bf1a7222d8599facc0ca6ca4cde5da42808f224a27148ffc8fba0e93c3",
+    "lines": 509,
     "defines": [
       "l_LeanAV_NativeShowcase_annexBStartCode3U64",
       "l_LeanAV_NativeShowcase_annexBStartCode3U64___boxed",
@@ -50,8 +50,8 @@
       "l_LeanAV_NativeShowcase_box3x3RecipU32___boxed",
       "l_LeanAV_NativeShowcase_hasZeroByteU64",
       "l_LeanAV_NativeShowcase_hasZeroByteU64___boxed",
-      "l_LeanAV_NativeShowcase_tonemapKneeU32",
-      "l_LeanAV_NativeShowcase_tonemapKneeU32___boxed",
+      "l_LeanAV_NativeShowcase_tonemapKneeU64",
+      "l_LeanAV_NativeShowcase_tonemapKneeU64___boxed",
       "l_LeanAV_NativeShowcase_tonemapLumaU8",
       "l_LeanAV_NativeShowcase_tonemapLumaU8___boxed"
     ]
@@ -61,38 +61,38 @@
     "module": "LeanAV.NativeShowcase",
     "lto_mode": "off",
     "proved_decls": [
-      "l_LeanAV_NativeShowcase_tonemapKneeU32___boxed",
       "l_LeanAV_NativeShowcase_annexBStartCode3U64___boxed",
       "l_LeanAV_NativeShowcase_tonemapLumaU8___boxed",
       "l_LeanAV_NativeShowcase_hasZeroByteU64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapKneeU64___boxed",
       "l_LeanAV_NativeShowcase_tonemapLumaU8",
       "l_LeanAV_NativeShowcase_hasZeroByteU64",
-      "l_LeanAV_NativeShowcase_tonemapKneeU32",
       "l_LeanAV_NativeShowcase_box3x3RecipU32___boxed",
+      "l_LeanAV_NativeShowcase_tonemapKneeU64",
       "l_LeanAV_NativeShowcase_box3x3RecipU32",
       "l_LeanAV_NativeShowcase_annexBStartCode3U64"
     ],
     "ast_roundtrip_verified_decls": [
-      "l_LeanAV_NativeShowcase_tonemapKneeU32___boxed",
       "l_LeanAV_NativeShowcase_annexBStartCode3U64___boxed",
       "l_LeanAV_NativeShowcase_tonemapLumaU8___boxed",
       "l_LeanAV_NativeShowcase_hasZeroByteU64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapKneeU64___boxed",
       "l_LeanAV_NativeShowcase_tonemapLumaU8",
       "l_LeanAV_NativeShowcase_hasZeroByteU64",
-      "l_LeanAV_NativeShowcase_tonemapKneeU32",
       "l_LeanAV_NativeShowcase_box3x3RecipU32___boxed",
+      "l_LeanAV_NativeShowcase_tonemapKneeU64",
       "l_LeanAV_NativeShowcase_box3x3RecipU32",
       "l_LeanAV_NativeShowcase_annexBStartCode3U64"
     ],
     "compiled_decls": [
-      "l_LeanAV_NativeShowcase_tonemapKneeU32___boxed",
       "l_LeanAV_NativeShowcase_annexBStartCode3U64___boxed",
       "l_LeanAV_NativeShowcase_tonemapLumaU8___boxed",
       "l_LeanAV_NativeShowcase_hasZeroByteU64___boxed",
+      "l_LeanAV_NativeShowcase_tonemapKneeU64___boxed",
       "l_LeanAV_NativeShowcase_tonemapLumaU8",
       "l_LeanAV_NativeShowcase_hasZeroByteU64",
-      "l_LeanAV_NativeShowcase_tonemapKneeU32",
       "l_LeanAV_NativeShowcase_box3x3RecipU32___boxed",
+      "l_LeanAV_NativeShowcase_tonemapKneeU64",
       "l_LeanAV_NativeShowcase_box3x3RecipU32",
       "l_LeanAV_NativeShowcase_annexBStartCode3U64"
     ],

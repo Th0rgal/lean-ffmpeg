@@ -53,7 +53,8 @@ expected = gen.gen_all_outer_shells().strip()
 for arch in ("x86_64", "arm64"):
     txt = (root / "c" / f"leanav_lnir_{arch}.ll").read_text()
     start = "define weak_odr dso_local void @lean_native_swscale_down2x2_u8("
-    end = "; LNIRDecl: swscale_luma_gain_bias_simd" if arch == "x86_64" else "define weak_odr dso_local i8 @leansys_select_isa("
+    isa_end = "define weak_odr dso_local i8 @leansys_select_isa("
+    end = isa_end if (arch == "arm64" and isa_end in txt) else "; LNIRDecl: swscale_luma_gain_bias_simd"
     i0, i1 = txt.find(start), txt.find(end)
     assert i0 >= 0 and i1 > i0, f"missing markers in {arch}"
     actual = txt[i0:i1].strip()
@@ -102,8 +103,8 @@ python3 "$ROOT/scripts/gen_lnir_outer_shells.py" --splice-arch x86_64 --in-ll "$
 python3 "$ROOT/scripts/gen_lnir_outer_shells.py" --splice-arch arm64 --in-ll "$TMP_DIR/raw_arm64.ll" --out-ll "$ROOT/c/leanav_lnir_arm64.ll"
 
 CLANG_BIN="${CLANG:-$(command -v clang-18 || command -v clang)}"
-"$CLANG_BIN" -Werror -target x86_64-unknown-linux-gnu -O3 -c "$ROOT/c/leanav_lnir_x86_64.ll" -o "$TMP_DIR/x86_64.o"
-"$CLANG_BIN" -Werror -target aarch64-unknown-linux-gnu -O3 -c "$ROOT/c/leanav_lnir_arm64.ll" -o "$TMP_DIR/arm64.o"
+"$CLANG_BIN" -Werror -Wno-unused-command-line-argument -target x86_64-unknown-linux-gnu -O3 -c "$ROOT/c/leanav_lnir_x86_64.ll" -o "$TMP_DIR/x86_64.o"
+"$CLANG_BIN" -Werror -Wno-unused-command-line-argument -target aarch64-unknown-linux-gnu -O3 -c "$ROOT/c/leanav_lnir_arm64.ll" -o "$TMP_DIR/arm64.o"
 
 "$ROOT/scripts/regen_lnir_c_kernels.sh" --check-ir
 echo "[regen_lnir_c_kernels] Successfully regenerated and verified 46-decl LNIR + wired x86_64/arm64 LLVM modules."

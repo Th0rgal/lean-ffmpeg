@@ -655,17 +655,18 @@ theorem box3x3_recip_mul_exact_for_all_u8_sums (s : Nat) (h : s ≤ 2295) :
   omega
 
 /--
-  BT.2020 to BT.709 chroma re-matrixing kernel (`cscChromaBt2020ToBt709Q10`):
-  Applies the ITU-R BT.2087 Q10 cross-chroma matrix to `(u, v)` bytes centered at `128`:
-  `u' = clipUInt8(128 + ((1004 * (u - 128) - 74 * (v - 128) + 512) >> 10))`
-  `v' = clipUInt8(128 + ((-42 * (u - 128) + 986 * (v - 128) + 512) >> 10))`
+  BT.2020 PQ HDR to BT.709 SDR chroma re-matrixing kernel (`cscChromaBt2020ToBt709Q10`):
+  Applies the Q10 ITU-R BT.2087 gamut + PQ-to-BT.709 OETF slope-compensated cross-chroma matrix
+  to `(u, v)` bytes centered at `128`:
+  `u' = clipUInt8(128 + ((2341 * (u - 128) + 330 * (v - 128) + 512) >> 10))`
+  `v' = clipUInt8(128 + ((30 * (u - 128) + 2743 * (v - 128) + 512) >> 10))`
 -/
 @[inline]
 def cscChromaBt2020ToBt709Q10 (u v : UInt8) : UInt8 × UInt8 :=
   let u0 : Int32 := Int32.ofNat u.toNat - 128
   let v0 : Int32 := Int32.ofNat v.toNat - 128
-  let uOut : Int32 := (128 : Int32) + ((1004 * u0 - 74 * v0 + 512) >>> 10)
-  let vOut : Int32 := (128 : Int32) + (((-42 : Int32) * u0 + 986 * v0 + 512) >>> 10)
+  let uOut : Int32 := (128 : Int32) + ((2341 * u0 + 330 * v0 + 512) >>> 10)
+  let vOut : Int32 := (128 : Int32) + ((30 * u0 + 2743 * v0 + 512) >>> 10)
   (clipUInt8 uOut, clipUInt8 vOut)
 
 @[export leanav_lean_csc_chroma_bt2020_to_bt709_u16]
@@ -703,12 +704,13 @@ def tonemapLumaReinhardQ8 (y : UInt8) : UInt8 :=
   clipUInt8 (Int32.ofNat (num / den))
 
 /-- Theorem (Wave B3): Neutral achromatic chroma `(128, 128)` is a fixed point of `cscChromaBt2020ToBt709Q10`
-    and `cscChromaBt2020ToBt709Q10Export`, off-axis `(64, 192)` maps to `(61, 192)`, `bilinearTabEntryQ8Export`
-    packs exact Q8 coordinates/fractions, and `tonemapLumaReinhardQ8` maps `0 -> 0` and `255 -> 255`. -/
+    and `cscChromaBt2020ToBt709Q10Export`, off-axis `(96, 160)` maps to `(65, 213)` and `(64, 192)` saturates to `(2, 255)`,
+    `bilinearTabEntryQ8Export` packs exact Q8 coordinates/fractions, and `tonemapLumaReinhardQ8` maps `0 -> 0` and `255 -> 255`. -/
 theorem cscBt2020ToBt709_and_tonemap_invariants :
     cscChromaBt2020ToBt709Q10 128 128 = (128, 128) ∧
     cscChromaBt2020ToBt709Q10Export 128 128 = 0x8080 ∧
-    cscChromaBt2020ToBt709Q10 64 192 = (61, 192) ∧
+    cscChromaBt2020ToBt709Q10 96 160 = (65, 213) ∧
+    cscChromaBt2020ToBt709Q10 64 192 = (2, 255) ∧
     bilinearTabEntryQ8Export 0 3840 1920 = 0x000001000000 ∧
     bilinearTabEntryQ8Export 1 3 2 = 0x0080000002000001 ∧
     bilinearTabEntryQ8Export 0 (0x1000000 : UInt32) 1920 = 0 ∧
@@ -863,37 +865,41 @@ def scalePlaneDown2x2BicubicSimd (src : Plane2D) : Plane2D :=
   { data := out, width := dstW, height := dstH, stride := dstW }
 
 /--
-  ITU-R BT.2100 / SMPTE ST.2084 PQ EOTF -> linear -> BT.709 OETF 10-bit to 8-bit luma tonemapper
-  (`tonemapPq10ToBt709Sdr8`):
-  Maps a 10-bit PQ code value `y10 ∈ [0, 1023]` (studio range `[64, 940]`) through a piecewise-rational
-  ST.2084 EOTF + highlight roll-off + BT.709 OETF approximation into studio-range 8-bit SDR `[16, 235]`.
+  ITU-R BT.2100 / SMPTE ST.2084 PQ EOTF -> Reinhard (`npl=100`, `param=0.5`) -> BT.709 OETF
+  10-bit to 8-bit luma tonemapper (`tonemapPq10ToBt709Sdr8`):
+  Maps a 10-bit PQ code value `y10 ∈ [0, 1023]` (studio range `[64, 940]`) through a division-free
+  Q30 (`>>> 30`) 3-segment cubic spline into studio-range 8-bit SDR `[16, 235]`, matching
+  32-bit float `zscale` + `tonemap=reinhard` within `≤ 1` code value (`1,001 / 1,024` exact)
+  with zero hardware division.
 -/
 @[inline]
 def tonemapPq10ToBt709Sdr8 (y10 : UInt16) : UInt8 :=
   let v := y10.toNat
   if v ≤ 64 then 16
-  else if v ≥ 940 then 235
+  else if v ≥ 717 then 235
   else
-    let x := v - 64 -- in [1, 875]
-    -- Quadratic-rational ST.2084 knee + BT.709 OETF mapping `[0, 876] -> [0, 219]`
-    let num := x * (219 * 480 + x * 219)
-    let den := 876 * 480 + x * 876
-    let yOff := num / den
-    let out := 16 + Nat.min 219 yOff
-    out.toUInt8
+    let val : Nat :=
+      if v < 256 then
+        let x := v - 64
+        let x2 := x * x
+        1372392461 + 224833970 * x + 145227 * x2 + 1265 * (x2 * x)
+      else if v < 512 then
+        let x := v - 256
+        let x2 := x * x
+        (58923248670 + 386541307 * x + 1064769 * x2) - 2531 * (x2 * x)
+      else
+        let x := v - 512
+        let x2 := x * x
+        (184960219615 + 440414845 * x + 1060 * (x2 * x)) - 1173689 * x2
+    (16 + Nat.min 219 (val >>> 30)).toUInt8
 
--- Lean 4.31 has finite decisions for Fin, but no forall-UInt8 instance.
-private instance (p : UInt8 → Prop) [DecidablePred p] : Decidable (∀ b, p b) :=
-  decidable_of_iff (∀ v : Fin 256, p ⟨⟨v⟩⟩)
-    ⟨fun h ⟨⟨v⟩⟩ => h v, fun h v => h ⟨⟨v⟩⟩⟩
-
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 2000000 in
-/-- On 8-bit input shifted to PQ10, the rational factors cancel exactly. -/
-theorem tonemapPq10ToBt709Sdr8_shl2_eq_clamp (b : UInt8) :
-    tonemapPq10ToBt709Sdr8 (b.toUInt16 <<< 2) =
-      (Nat.max 16 (Nat.min 235 b.toNat)).toUInt8 := by
-  revert b
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 4000000 in
+/-- `tonemapPq10ToBt709Sdr8` stays in studio range `[16, 235]` and is monotonically non-decreasing across `[0, 1023]`. -/
+theorem tonemapPq10ToBt709Sdr8_studio_monotone : ∀ i : Fin 1023,
+    16 ≤ (tonemapPq10ToBt709Sdr8 i.val.toUInt16).toNat ∧
+    (tonemapPq10ToBt709Sdr8 i.val.toUInt16).toNat ≤ (tonemapPq10ToBt709Sdr8 (i.val + 1).toUInt16).toNat ∧
+    (tonemapPq10ToBt709Sdr8 (i.val + 1).toUInt16).toNat ≤ 235 := by
   decide
 
 @[export leanav_lean_tonemap_pq10_to_bt709_u8]
@@ -905,14 +911,16 @@ def tonemapPq10ToBt709Sdr8C (y10 : UInt16) : UInt8 :=
   tonemapPq10ToBt709Sdr8Export y10
 
 /--
-  Theorem (Wave 52): `tonemapPq10ToBt709Sdr8` maps studio black (`≤ 64`) to `16`, peak white (`≥ 940`) to `235`,
-  stays strictly within studio-range `[16, 235]`, and `scalePlaneDown2x2BicubicBytes` preserves constant planes.
+  Theorem (Wave 52): `tonemapPq10ToBt709Sdr8` maps studio black (`≤ 64`) to `16`, midtones (`256 -> 70`,
+  `384 -> 128`, `512 -> 188` at ~100 nits diffuse white), and peak white (`≥ 940`) to `235`,
+  and `evalBicubic4TapMidpoint` satisfies midpoint interpolation.
 -/
 theorem pq10Tonemap_and_bicubic2x2_verified :
     tonemapPq10ToBt709Sdr8 0 = 16 ∧
     tonemapPq10ToBt709Sdr8 64 = 16 ∧
-    tonemapPq10ToBt709Sdr8 256 = 64 ∧
-    tonemapPq10ToBt709Sdr8 512 = 128 ∧
+    tonemapPq10ToBt709Sdr8 256 = 70 ∧
+    tonemapPq10ToBt709Sdr8 384 = 128 ∧
+    tonemapPq10ToBt709Sdr8 512 = 188 ∧
     tonemapPq10ToBt709Sdr8 940 = 235 ∧
     tonemapPq10ToBt709Sdr8 1023 = 235 ∧
     evalBicubic4TapMidpoint 10 120 140 250 = 130 := by

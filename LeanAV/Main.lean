@@ -759,8 +759,9 @@ def runSelfTest : IO UInt32 := do
   let pqLutParityOk   :=
     tonemapPq10ToBt709Sdr8C 0 == 16 &&
     tonemapPq10ToBt709Sdr8C 64 == 16 &&
-    tonemapPq10ToBt709Sdr8C 256 == 64 &&
-    tonemapPq10ToBt709Sdr8C 512 == 128 &&
+    tonemapPq10ToBt709Sdr8C 256 == 70 &&
+    tonemapPq10ToBt709Sdr8C 384 == 128 &&
+    tonemapPq10ToBt709Sdr8C 512 == 188 &&
     tonemapPq10ToBt709Sdr8C 768 == tonemapPq10ToBt709Sdr8 768 &&
     tonemapPq10ToBt709Sdr8C 940 == 235 &&
     tonemapPq10ToBt709Sdr8C 1023 == 235
@@ -867,7 +868,8 @@ def runSelfTest : IO UInt32 := do
   let w52BoxU10Ok := fastBox3x3DownscaleU10Sum 9207 == specBox3x3DownscaleU10Sum 9207 &&
                      specBox3x3DownscaleU10Sum 9207 == 1023 &&
                      cscChromaBt2020ToBt709Q10Export 128 128 == 0x8080 &&
-                     cscChromaBt2020ToBt709Q10Export 64 192 == 0xC03D &&
+                     cscChromaBt2020ToBt709Q10Export 96 160 == 0xD541 &&
+                     cscChromaBt2020ToBt709Q10Export 64 192 == 0xFF02 &&
                      bilinearTabEntryQ8Export 0 3840 1920 == 0x000001000000 &&
                      bilinearTabEntryQ8Export 1 3 2 == 0x0080000002000001 &&
                      bilinearTabEntryQ8Export 0 (0x1000000 : UInt32) 1920 == 0 &&

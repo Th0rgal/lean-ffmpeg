@@ -106,7 +106,7 @@ class ZeroDelegationCert(unittest.TestCase):
             'extern lean_obj_res lean_io_process_child_take_stdin(b_lean_obj_arg, lean_obj_arg);\n'
         )
         result = subprocess.run(
-            [compiler, "-Werror", "-fsyntax-only", "-I", str(Path(prefix) / "include"),
+            [compiler, "-Werror", "-Wno-unused-command-line-argument", "-fsyntax-only", "-I", str(Path(prefix) / "include"),
              "-I", str(ROOT / "c"), str(source)],
             capture_output=True, text=True, timeout=90,
         )
