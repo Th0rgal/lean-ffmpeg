@@ -103,8 +103,8 @@ python3 "$ROOT/scripts/gen_lnir_outer_shells.py" --splice-arch x86_64 --in-ll "$
 python3 "$ROOT/scripts/gen_lnir_outer_shells.py" --splice-arch arm64 --in-ll "$TMP_DIR/raw_arm64.ll" --out-ll "$ROOT/c/leanav_lnir_arm64.ll"
 
 CLANG_BIN="${CLANG:-$(command -v clang-18 || command -v clang)}"
-"$CLANG_BIN" -Werror -target x86_64-unknown-linux-gnu -O3 -c "$ROOT/c/leanav_lnir_x86_64.ll" -o "$TMP_DIR/x86_64.o"
-"$CLANG_BIN" -Werror -target aarch64-unknown-linux-gnu -O3 -c "$ROOT/c/leanav_lnir_arm64.ll" -o "$TMP_DIR/arm64.o"
+"$CLANG_BIN" -Werror -Wno-unused-command-line-argument -target x86_64-unknown-linux-gnu -O3 -c "$ROOT/c/leanav_lnir_x86_64.ll" -o "$TMP_DIR/x86_64.o"
+"$CLANG_BIN" -Werror -Wno-unused-command-line-argument -target aarch64-unknown-linux-gnu -O3 -c "$ROOT/c/leanav_lnir_arm64.ll" -o "$TMP_DIR/arm64.o"
 
 "$ROOT/scripts/regen_lnir_c_kernels.sh" --check-ir
 echo "[regen_lnir_c_kernels] Successfully regenerated and verified 46-decl LNIR + wired x86_64/arm64 LLVM modules."

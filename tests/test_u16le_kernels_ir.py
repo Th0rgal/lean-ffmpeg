@@ -52,11 +52,11 @@ class U16LeKernelsIR(unittest.TestCase):
                       "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n\n" +
                       body + "\n")
         so = directory / "u16.so"
-        subprocess.run([clang, "-Werror", "-O3", "-shared", "-fPIC", str(ir), "-o", str(so)],
+        subprocess.run([clang, "-Werror", "-Wno-unused-command-line-argument", "-O3", "-shared", "-fPIC", str(ir), "-o", str(so)],
                        check=True, capture_output=True)
         arm_ir = directory / "u16-arm.ll"
         arm_ir.write_text(ir.read_text().replace(host, "aarch64-unknown-linux-gnu"))
-        subprocess.run([clang, "-Werror", "-target", "aarch64-unknown-linux-gnu", "-O3", "-c", str(arm_ir),
+        subprocess.run([clang, "-Werror", "-Wno-unused-command-line-argument", "-target", "aarch64-unknown-linux-gnu", "-O3", "-c", str(arm_ir),
                         "-o", str(directory / "u16-arm.o")], check=True, capture_output=True)
         cls.clang = clang
         cls.directory = directory
@@ -299,7 +299,7 @@ class U16LeKernelsIR(unittest.TestCase):
             target = targets[0]
             self.assertIn(target, allowed_targets)
             result = subprocess.run(
-                [self.clang, "-Werror", "-target", target, "-O3", "-c",
+                [self.clang, "-Werror", "-Wno-unused-command-line-argument", "-target", target, "-O3", "-c",
                  str(ir_path),
                  "-o", str(self.directory / f"whole-{arch}.o")],
                 capture_output=True, text=True)

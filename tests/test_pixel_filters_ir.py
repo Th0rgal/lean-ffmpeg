@@ -50,11 +50,11 @@ class PixelFiltersIR(unittest.TestCase):
                       "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n\n"
                       + body + "\n")
         so = directory / "filters.so"
-        subprocess.run([clang, "-Werror", "-O3", "-shared", "-fPIC", str(ir), "-o", str(so)],
+        subprocess.run([clang, "-Werror", "-Wno-unused-command-line-argument", "-O3", "-shared", "-fPIC", str(ir), "-o", str(so)],
                        check=True, capture_output=True)
         arm_ir = directory / "filters-arm.ll"
         arm_ir.write_text(ir.read_text().replace(host, "aarch64-unknown-linux-gnu"))
-        subprocess.run([clang, "-Werror", "-target", "aarch64-unknown-linux-gnu", "-O3", "-c", str(arm_ir),
+        subprocess.run([clang, "-Werror", "-Wno-unused-command-line-argument", "-target", "aarch64-unknown-linux-gnu", "-O3", "-c", str(arm_ir),
                         "-o", str(directory / "filters-arm.o")], check=True, capture_output=True)
         cls.lib = ctypes.CDLL(str(so))
         cls.kernel = cls.lib.lean_native_apply_filters_yuv420p_u8
