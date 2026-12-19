@@ -14,7 +14,7 @@ def lean_runner():
     lean = shutil.which("lean") or "lean"
     lean_path = os.pathsep.join([
         str(ROOT / ".lake" / "build" / "lib" / "lean"),
-        str(ROOT.parent / "lean-sys" / ".lake" / "build" / "lib" / "lean"),
+        str(ROOT / ".lake/packages/lean-sys" / ".lake" / "build" / "lib" / "lean"),
     ])
     return lean, {"PATH": "/nonexistent", "LEAN_PATH": lean_path}
 

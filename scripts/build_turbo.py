@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LEAN_SYS = ROOT.parent / "lean-sys"
+LEAN_SYS = ROOT / ".lake/packages/lean-sys"
 BUILD = ROOT / ".lake" / "build"
 LEAN_SYS_BUILD = LEAN_SYS / ".lake" / "build"
 IMPORT_RE = re.compile(r"^\s*(?:public\s+|meta\s+)?import\s+(?:all\s+)?([A-Za-z0-9_.«»]+)")
@@ -347,22 +347,10 @@ def main():
         if no_fallback and turbo is None:
             raise RuntimeError("TURBO_LEAN_NO_RAW_LAKE_FALLBACK=1 requires a native turbo-lean binary for LeanAV")
         if turbo is not None:
-            # `turbo-lean --trust-domain untrusted` intentionally fails closed on out-of-workspace
-            # sibling path deps (`../lean-sys`, `dag.rs:7843`), external path-dep FFI allowlists
-            # (`host_effects.rs:327`), and non-Linux hosts without `bwrap` (macOS ephemeral VMs).
-            # Respect an explicit TURBO_LEAN_TRUST_DOMAIN override; otherwise default to `trusted`
-            # when building against the sibling `../lean-sys` checkout or on macOS (CI isolates PRs
-            # via ephemeral `$RUNNER_TEMP/turbo-lean-home` CAS copies, fork-PR ephemeral VMs, and
-            # read-only cache restores), and `untrusted` otherwise.
+            # CI sets the native FFI trust domain explicitly on isolated runners.
             trust_domain = env.get("TURBO_LEAN_TRUST_DOMAIN", "").strip()
             if not trust_domain:
                 trust_domain = "trusted" if (LEAN_SYS.is_dir() or platform.system() == "Darwin") else "untrusted"
-            if LEAN_SYS.is_dir():
-                # Emit matching traces and sidecars for the frozen sibling dependency.
-                if (LEAN_SYS / "lean-toolchain").read_text().strip() != (ROOT / "lean-toolchain").read_text().strip():
-                    raise RuntimeError("lean-sys and lean-ffmpeg must use the same Lean release")
-                run([turbo, "--json", "build", "LeanSys:c", "--trust-domain", trust_domain],
-                    cwd=LEAN_SYS, env=env)
             run(
                 [turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c", "--trust-domain", trust_domain],
                 cwd=ROOT,

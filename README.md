@@ -88,12 +88,13 @@ flowchart LR
 
 ## 3. Quickstart
 
-Requires Lean `v4.37.1` (via `elan`), a sibling checkout of [`lean-sys`](https://github.com/lfglabs-dev/lean-sys) at `549c0c6` with the same toolchain, and `clang`:
+Requires Lean `v4.37.1` (via `elan`), `turbo-lean`, and `clang`:
 
 ```bash
 # 1. Build standalone lffmpeg (optionally hydrate prebuilt artifacts first)
+lake update
 turbo-lean cache pull || true
-export LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean'
+export LEAN_PATH='.lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean'
 python3 scripts/build_turbo.py
 
 # 2. Self-test waves, FFI and LNIR kernel checks, and the axiom audit (23,427 declarations)

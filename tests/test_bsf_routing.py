@@ -90,7 +90,7 @@ class BsfRoutingTests(unittest.TestCase):
             ["lean", "--run", "tests/bsf_chain.lean"],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, start_new_session=True,
-            env={**os.environ, "LEAN_PATH": ".lake/build/lib/lean:../lean-sys/.lake/build/lib/lean"},
+            env={**os.environ, "LEAN_PATH": ".lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean"},
         )
         try:
             stdout, stderr = child.communicate(timeout=60)

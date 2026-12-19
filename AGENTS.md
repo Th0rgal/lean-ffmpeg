@@ -18,7 +18,7 @@
 ## 2. Engineering & Verification Rules
 
 1. **Zero `sorryAx` & Zero Custom Axioms**:
-   Every declaration in `LeanAV.*` must depend only on standard Lean axioms (`{propext, Quot.sound, Classical.choice}`). Run `LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean` after any Lean edit.
+   Every declaration in `LeanAV.*` must depend only on standard Lean axioms (`{propext, Quot.sound, Classical.choice}`). Run `LEAN_PATH='.lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean` after any Lean edit.
 2. **Simple, Non-Vacuous Specifications (`AVGateSpec`)**:
    Keep Layer-II theorems short ($\le 3$ lines where possible) and verify all 39 modules pass `turbo-lean --json audit-spec` with `0` vacuous, `0` trivial, and `0` shadowed specs (`818/818` `non_vacuous_and_tight`).
 3. **Zero Model-Code Gap Across the FFI Boundary**:
@@ -32,7 +32,8 @@
 
 ```bash
 # 1. Build LeanAV, the 46 LLVM-compiled LNIR kernels + 14 wired outer shells, and the 698-line C-ABI bridge
-export LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean'
+lake update
+export LEAN_PATH='.lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean'
 python3 scripts/build_turbo.py
 ./scripts/regen_lnir_c_kernels.sh --check-ir
 

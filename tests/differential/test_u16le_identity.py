@@ -104,7 +104,7 @@ class U16LeIdentityTests(unittest.TestCase):
         c_file, cls.binary = cls.directory / 'identity.c', cls.directory / 'identity'
         lean_env = dict(os.environ, LEAN_PATH=os.pathsep.join((
             str(ROOT / '.lake/build/lib/lean'),
-            str(ROOT.parent / 'lean-sys/.lake/build/lib/lean'),
+            str(ROOT / '.lake/packages/lean-sys/.lake/build/lib/lean'),
         )))
         subprocess.run(['lean', '-c', str(c_file),
                         str(HERE / 'u16le_identity.lean')], cwd=ROOT, env=lean_env, check=True,

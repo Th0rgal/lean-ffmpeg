@@ -83,7 +83,7 @@ class ZeroDelegationCert(unittest.TestCase):
         self.assertIsNotNone(lean, "lean is required for the ABI certificate")
         lean_env = dict(os.environ, LEAN_PATH=os.pathsep.join((
             str(ROOT / ".lake/build/lib/lean"),
-            str(ROOT.parent / "lean-sys/.lake/build/lib/lean"),
+            str(ROOT / ".lake/packages/lean-sys/.lake/build/lib/lean"),
         )))
         prefix = subprocess.run(
             [lean, "--print-prefix"], cwd=ROOT, env=lean_env,
@@ -124,7 +124,7 @@ class ZeroDelegationCert(unittest.TestCase):
             probe_lean = td / "StubOwnershipProbe.lean"
             probe_c = td / "StubOwnershipProbe.c"
             # Raw POSIX externs are private. Compile the wrappers in their defining module.
-            posix = (ROOT.parent / "lean-sys/LeanSys/Posix.lean").read_text()
+            posix = (ROOT / ".lake/packages/lean-sys/LeanSys/Posix.lean").read_text()
             probe_lean.write_text(
                 posix + "\n"
                 "def wGetPid : IO UInt32 := IO.Process.getPID\n"

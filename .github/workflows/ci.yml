@@ -42,11 +42,6 @@ jobs:
           else
             echo "trusted_cache_write=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Checkout lean-sys dependency
-        run: |
-          git clone https://github.com/lfglabs-dev/lean-sys.git ../lean-sys
-          git -C ../lean-sys checkout --detach 69a985cf4714035cf99f0991390ac3e9e637b548
-          cmp lean-toolchain ../lean-sys/lean-toolchain
       - name: Install Lean
         run: |
           export ELAN_HOME="$HOME/.elan"
@@ -54,6 +49,10 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain "$(cat lean-toolchain)"
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Resolve the pinned LeanSys package
+        run: |
+          lake update
+          cmp lean-toolchain .lake/packages/lean-sys/lean-toolchain
       - name: Install clang, ccache, and strace (no libav, no ffmpeg yet)
         run: |
           if ! command -v clang >/dev/null 2>&1 || ! command -v ccache >/dev/null 2>&1 || ! command -v strace >/dev/null 2>&1; then
@@ -76,8 +75,8 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/lean-ffmpeg-cas
-            ../lean-sys/.lake/build
-          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+            .lake/packages/lean-sys/.lake/build
+          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
       - name: Select this checkout's portable cache
@@ -189,12 +188,9 @@ jobs:
             grep -E '"modules_cached": [1-9][0-9]*,' "$RUNNER_TEMP/ffmpeg-build.log"
           fi
         env:
-          LEAN_PATH: .lake/build/lib/lean:../lean-sys/.lake/build/lib/lean
+          LEAN_PATH: .lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean
           TURBO_LEAN_EMIT_C: "1"
-          # `lean-ffmpeg` depends on out-of-workspace sibling `../lean-sys` (`type: path`) with
-          # allowlisted FFI, which `turbo-lean --trust-domain untrusted` intentionally rejects
-          # fail-closed (`dag.rs:7843` build path gate, `host_effects.rs:327` FFI allowlist, and
-          # `host_effects.rs:992` bwrap workspace confinement). PR isolation is enforced via:
+          # Native FFI builds use isolated runners and read-only PR caches.
           # (1) fork PRs routed strictly to ephemeral GitHub-hosted `ubuntu-24.04` VMs,
           # (2) ephemeral `$RUNNER_TEMP/lean-ffmpeg-cas` CAS on all non-default runs, and
           # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
@@ -203,7 +199,7 @@ jobs:
         name: Record this compiler platform’s portable cache actions
         env:
           TURBO_LEAN_EMIT_C: "1"
-          LEAN_PATH: ${{ github.workspace }}/.lake/build/lib/lean:${{ github.workspace }}/../lean-sys/.lake/build/lib/lean
+          LEAN_PATH: ${{ github.workspace }}/.lake/build/lib/lean:${{ github.workspace }}/.lake/packages/lean-sys/.lake/build/lib/lean
         run: |
           mkdir -p "$RUNNER_TEMP/ffmpeg-modules"
           # Same binary as the build (pinned TURBO_LEAN_REF), so the scope lists the build's keys.
@@ -247,7 +243,7 @@ jobs:
           .lake/build/bin/lffmpeg verify-kernels
       - name: Axiom audit
         run: |
-          out="$(LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean 2>&1)"
+          out="$(LEAN_PATH='.lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean 2>&1)"
           echo "$out"
           echo "$out" | grep -Fq "Verified 23427 LeanAV declarations (0 sorryAx, 0 custom axioms)."
       - name: Zero-FFmpeg Standalone Suite
@@ -304,8 +300,8 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/lean-ffmpeg-cas
-            ../lean-sys/.lake/build
-          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+            .lake/packages/lean-sys/.lake/build
+          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
 
   macos:
     runs-on: macos-15
@@ -340,11 +336,6 @@ jobs:
           else
             echo "trusted_cache_write=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Checkout lean-sys dependency
-        run: |
-          git clone https://github.com/lfglabs-dev/lean-sys.git ../lean-sys
-          git -C ../lean-sys checkout --detach 69a985cf4714035cf99f0991390ac3e9e637b548
-          cmp lean-toolchain ../lean-sys/lean-toolchain
       - name: Install Lean
         run: |
           export ELAN_HOME="$HOME/.elan"
@@ -352,6 +343,10 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain "$(cat lean-toolchain)"
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Resolve the pinned LeanSys package
+        run: |
+          lake update
+          cmp lean-toolchain .lake/packages/lean-sys/lean-toolchain
       - name: Install ccache (no ffmpeg yet)
         run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ccache
       - name: Restore compiled C object cache (ccache)
@@ -370,8 +365,8 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/lean-ffmpeg-cas
-            ../lean-sys/.lake/build
-          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+            .lake/packages/lean-sys/.lake/build
+          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
           restore-keys: |
             turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-
       - name: Select this checkout's portable cache
@@ -398,12 +393,9 @@ jobs:
         shell: bash
         run: *build-and-measure
         env:
-          LEAN_PATH: .lake/build/lib/lean:../lean-sys/.lake/build/lib/lean
+          LEAN_PATH: .lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean
           TURBO_LEAN_EMIT_C: "1"
-          # `lean-ffmpeg` depends on out-of-workspace sibling `../lean-sys` (`type: path`) with
-          # allowlisted FFI, which `turbo-lean --trust-domain untrusted` intentionally rejects
-          # fail-closed (`dag.rs:7843`, `host_effects.rs:327`), and GitHub-hosted `macos-15` VMs
-          # lack Linux `bwrap` user namespaces. PR isolation is enforced via:
+          # Native FFI builds use isolated runners and read-only PR caches.
           # (1) ephemeral GitHub-hosted `macos-15` VMs per run,
           # (2) ephemeral `$RUNNER_TEMP/lean-ffmpeg-cas` CAS on all non-default runs, and
           # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
@@ -444,7 +436,7 @@ jobs:
       - run: .lake/build/bin/lffmpeg verify-kernels
       - name: Axiom audit
         run: |
-          out="$(LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean 2>&1)"
+          out="$(LEAN_PATH='.lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean 2>&1)"
           echo "$out"
           echo "$out" | grep -Fq "Verified 23427 LeanAV declarations (0 sorryAx, 0 custom axioms)."
       - name: Zero-FFmpeg Standalone Suite
@@ -480,8 +472,8 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/lean-ffmpeg-cas
-            ../lean-sys/.lake/build
-          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
+            .lake/packages/lean-sys/.lake/build
+          key: turbo-lean-postbuild-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean') }}-${{ hashFiles('.github/workflows/ci.yml', 'turbo-lean.toml', 'LeanAV/**', 'scripts/build_turbo.py', 'c/**') }}
 
   publish-module-cache:
     needs: [linux, macos]
