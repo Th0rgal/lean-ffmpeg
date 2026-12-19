@@ -23,6 +23,7 @@ LINUX = sys.platform.startswith("linux")
 
 SPAWN = {
     "".join(("fo", "rk")),
+    "".join(("exec", "v")),
     "".join(("exec", "vp")),
     "".join(("exec", "ve")),
     "".join(("posix_", "spawn")),
@@ -82,7 +83,7 @@ class ZeroDelegationCert(unittest.TestCase):
         self.assertIsNotNone(lean, "lean is required for the ABI certificate")
         lean_env = dict(os.environ, LEAN_PATH=os.pathsep.join((
             str(ROOT / ".lake/build/lib/lean"),
-            str(ROOT.parent / "lean-sys/.lake/build/lib/lean"),
+            str(ROOT / ".lake/packages/lean-sys/.lake/build/lib/lean"),
         )))
         prefix = subprocess.run(
             [lean, "--print-prefix"], cwd=ROOT, env=lean_env,
@@ -102,7 +103,7 @@ class ZeroDelegationCert(unittest.TestCase):
             'extern lean_obj_res lean_io_process_child_wait(b_lean_obj_arg, b_lean_obj_arg);\n'
             'extern lean_obj_res lean_io_process_child_try_wait(b_lean_obj_arg, b_lean_obj_arg);\n'
             'extern lean_obj_res lean_io_process_child_kill(b_lean_obj_arg, b_lean_obj_arg);\n'
-            'extern uint32_t lean_io_process_child_pid(b_lean_obj_arg, lean_obj_arg);\n'
+            'extern uint32_t lean_io_process_child_pid(b_lean_obj_arg, b_lean_obj_arg);\n'
             'extern lean_obj_res lean_io_process_child_take_stdin(b_lean_obj_arg, lean_obj_arg);\n'
         )
         result = subprocess.run(

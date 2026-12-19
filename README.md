@@ -12,7 +12,7 @@
   Built with <a href="https://veritylabs.dev/tools"><b>The Verity Lean Stack</b></a><br/>
   <a href="https://github.com/Th0rgal/turbo-lean">turbo-lean</a> ·
   <a href="https://github.com/Th0rgal/lean-native">lean-native</a> ·
-  <a href="https://github.com/Th0rgal/lean-sys">lean-sys</a> ·
+  <a href="https://github.com/lfglabs-dev/lean-sys">lean-sys</a> ·
   <a href="https://github.com/Th0rgal/lean-ui">lean-ui</a>
 </p>
 
@@ -82,21 +82,22 @@ flowchart LR
    - **Containers and filters:** MP4/MOV, MPEG-TS, MKV/WebM (stream copy and FFV1), Ogg, IVF, WAV, FLAC, ADTS, raw I420 and YUV4MPEG2 (`.y4m`), plus a typed `lavfi` DAG (`scale`, `tonemap`, `colorspace=bt709`, `crop`, `pad`, `eq`, `boxblur`, `overlay`, `hstack`, `vstack`, `amix`, `amerge`, `md5`/`framemd5`).
    - `rawvideo`/`.y4m` input with `-vf scale=W:H[,tonemap][,colorspace=bt709]` takes a direct packed-buffer route (no per-frame `VideoFrame` boxing) that is tested byte-identical to the general graph route.
 3. **LNIR kernels:** 46 pixel and DSP cores were lowered to LLVM 18 by the pinned October 2026 `lean-native-core`. Current [`lean-native`](https://github.com/Th0rgal/lean-native) v3 compiles the `LeanAV.NativeShowcase` hot cone offline (`--backend=hybrid`: 10 declarations proved and compiled, 4 signed `Int32` fallbacks; [receipt](docs/benchmarks/lean_native_v3_receipt.json)). The shipped binary still compiles its Lean modules with stock `lean -c`.
-4. **Trusted computing base:** Lean 4 `v4.36.0` kernel and runtime, the [`lean-sys`](https://github.com/Th0rgal/lean-sys) POSIX shim, `c/leanav_simd_kernels.c` (676 lines of zero-spawn FFI and `pread`/`pwrite` glue), 14 deterministic strided `u8`/`u16le` LLVM outer shells, and `clang`/LLVM. No `ffmpeg` code is in the TCB. Details: [`TRUSTED.md`](TRUSTED.md).
+4. **Trusted computing base:** Lean 4 `v4.37.1` kernel and runtime, the [`lean-sys`](https://github.com/lfglabs-dev/lean-sys) POSIX declarations, `c/leanav_simd_kernels.c` (679 lines of zero-spawn FFI and `pread`/`pwrite` glue), 14 deterministic strided `u8`/`u16le` LLVM outer shells, and `clang`/LLVM. No `ffmpeg` code is in the TCB. Details: [`TRUSTED.md`](TRUSTED.md).
 
 ---
 
 ## 3. Quickstart
 
-Requires Lean `v4.36.0` (via `elan`), a sibling checkout of [`lean-sys`](https://github.com/Th0rgal/lean-sys), and `clang`:
+Requires Lean `v4.37.1` (via `elan`), `turbo-lean`, and `clang`:
 
 ```bash
 # 1. Build standalone lffmpeg (optionally hydrate prebuilt artifacts first)
+lake update
 turbo-lean cache pull || true
-export LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean'
+export LEAN_PATH='.lake/build/lib/lean:.lake/packages/lean-sys/.lake/build/lib/lean'
 python3 scripts/build_turbo.py
 
-# 2. Self-test waves, FFI and LNIR kernel checks, and the axiom audit (23,329 declarations)
+# 2. Self-test waves, FFI and LNIR kernel checks, and the axiom audit (23,427 declarations)
 ./.lake/build/bin/lffmpeg self-test
 ./.lake/build/bin/lffmpeg verify-ffi
 ./.lake/build/bin/lffmpeg verify-kernels
@@ -110,7 +111,7 @@ lean scripts/check_axioms.lean
 
 ## 4. Scope and honest limits
 
-- **Experimental showcase, not a drop-in `ffmpeg` replacement.** Across 39 modules (`87,477` LOC) the Lean kernel checks `23,329` declarations with `0 sorryAx` (axioms `{propext, Quot.sound, Classical.choice}` only), and `turbo-lean audit-spec` reports `818/818` `non_vacuous_and_tight` specifications ([`docs/VERIFICATION_APPENDIX.md`](docs/VERIFICATION_APPENDIX.md)). Proofs cover specific kernels and gates, not end-to-end codec conformance.
+- **Experimental showcase, not a drop-in `ffmpeg` replacement.** Across 39 modules (`87,555` LOC) the Lean kernel checks `23,427` declarations with `0 sorryAx` (axioms `{propext, Quot.sound, Classical.choice}` only), and `turbo-lean audit-spec` reports `818/818` `non_vacuous_and_tight` specifications ([`docs/VERIFICATION_APPENDIX.md`](docs/VERIFICATION_APPENDIX.md)). Proofs cover specific kernels and gates, not end-to-end codec conformance.
 - **Where it wins and where it loses.** On a single thread, the fused division-free fixed-point scale and PQ->Reinhard->BT.709 color path runs 3.5x-3.7x faster than `ffmpeg`'s float `zscale` chain (and ~2x faster even when `ffmpeg` uses 8 threads), while 1T plain scaling beats 1T `ffmpeg` on Zen 5 (`1.98x` vs. bicubic, `1.47x` vs. bit-exact `flags=area`). Multi-threaded plain scaling and the pure-Lean entropy and motion stages for H.264, HEVC, AV1, and FLAC remain slower than `libswscale`, `libx264`, `libx265`, and `libdav1d` assembly.
 - **Fail-closed boundary.** 10-bit, 4:2:2, and 4:4:4 profiles (including `.y4m` `C420p10`, `C422`, `C444`, and interlaced streams), VP9/VVC, hardware acceleration (`-hwaccel`, CUDA, VAAPI, VideoToolbox), and network protocols exit non-zero by design rather than shelling out to another binary.
 
@@ -124,7 +125,7 @@ lean scripts/check_axioms.lean
 | :--- | :--- |
 | [`Th0rgal/turbo-lean`](https://github.com/Th0rgal/turbo-lean) | Content-addressed incremental Lean 4 build engine, CAS cache sync, persistent Zygote MCP server, and sandboxed PR/spec gate |
 | [`Th0rgal/lean-native`](https://github.com/Th0rgal/lean-native) | Formally verified optimizing compiler backend for Lean 4 (`LCNF -> LNIR0 -> LLVMAst`, `--backend=lnir\|lake-llvm\|hybrid`, `lean-native optimize`) |
-| [`Th0rgal/lean-sys`](https://github.com/Th0rgal/lean-sys) | `0 import Lean` verified systems runtime (WAL/CAS/LSM storage, POSIX I/O, HTTP/1.1, Landlock, C-ABI gates) |
+| [`lfglabs-dev/lean-sys`](https://github.com/lfglabs-dev/lean-sys) | `0 import Lean` verified systems runtime (WAL/CAS/LSM storage, POSIX I/O, HTTP/1.1, Landlock, C-ABI gates) |
 | [`Th0rgal/lean-ui`](https://github.com/Th0rgal/lean-ui) | Pure Lean 4 GPU-accelerated native UI engine (Wayland, Vulkan 1.3 SDF, HarfBuzz/FreeType) |
 | [`lfglabs-dev/verity`](https://github.com/lfglabs-dev/verity) | Formally verified EVM smart-contract compiler and embedded DSL in Lean 4 |
 | [`Th0rgal/verity-signer`](https://github.com/Th0rgal/verity-signer) | Bare-metal post-quantum Ethereum hardware signer (`leanSPHINCS`) compiled to RISC-V via `lean-native` on open Baochip-1x silicon |

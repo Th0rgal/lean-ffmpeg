@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LEAN_SYS = ROOT.parent / "lean-sys"
+LEAN_SYS = ROOT / ".lake/packages/lean-sys"
 BUILD = ROOT / ".lake" / "build"
 LEAN_SYS_BUILD = LEAN_SYS / ".lake" / "build"
 IMPORT_RE = re.compile(r"^\s*(?:public\s+|meta\s+)?import\s+(?:all\s+)?([A-Za-z0-9_.«»]+)")
@@ -78,12 +78,6 @@ def build_externals(prefix):
     compile_object("cc", ROOT / "c" / "leanav_simd_kernels.c",
                    BUILD / "c" / "leanav_zero_exec_stub.o",
                    include + ["-DLEANAV_ZERO_EXEC_STUB_ONLY", "-O3", "-fPIC"])
-    shim = LEAN_SYS / "c" / "lean_sys_shim.c"
-    if shim.is_file():
-        compile_object("cc", shim, LEAN_SYS_BUILD / "c" / "lean_sys_shim.o",
-                       ["-I", str(prefix / "include"), "-O3", "-fPIC"])
-        archive(LEAN_SYS_BUILD / "lib" / "liblean_sys_shim.a",
-                [LEAN_SYS_BUILD / "c" / "lean_sys_shim.o"])
 
 
 def module_objects(base, exclude=()):
@@ -155,10 +149,9 @@ def unlink_outputs(*paths):
 
 def link_executable():
     objects = module_objects(ROOT) + module_objects(LEAN_SYS, {"Core.c.o.export"})
+    # Use only the zero-exec shim. Discard unused LeanSys sections that reference
+    # unrelated POSIX services instead of pulling in the spawning archive member.
     objects.insert(0, BUILD / "c" / "leanav_zero_exec_stub.o")
-    shim = LEAN_SYS_BUILD / "lib" / "liblean_sys_shim.a"
-    if shim.is_file():
-        objects.append(shim)
     objects.append(BUILD / "lib" / "libleanav_dsp.a")
     output = BUILD / "bin" / "lffmpeg"
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -166,7 +159,7 @@ def link_executable():
     if platform.system() == "Darwin":
         args.append("-Wl,-dead_strip")
     else:
-        args.append("-lpthread")
+        args.extend(["-Wl,--gc-sections", "-lpthread"])
     response = BUILD / "bin" / "lffmpeg.rsp"
     response.write_text("".join(f"{arg}\n" for arg in args[2:]))
     run(args)
@@ -333,9 +326,12 @@ def build_lean_modules_direct(packages, prefix, jobs, env):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
+    parser.add_argument("--audit", action="store_true", help="Replay the kernel audit for exportable Turbo actions")
     parser.add_argument("--skip-lean", action="store_true")
     parser.add_argument("--direct-lean", action="store_true")
     args = parser.parse_args()
+    if args.audit and (args.direct_lean or args.skip_lean):
+        parser.error("--audit requires the Turbo build")
     jobs = max(1, args.jobs)
     prefix = toolchain_prefix()
     build_externals(prefix)
@@ -351,26 +347,16 @@ def main():
         env["TURBO_LEAN_EMIT_C"] = "1"
         no_fallback = env.get("TURBO_LEAN_NO_RAW_LAKE_FALLBACK", "").strip().lower() in {"1", "true", "yes"}
         turbo = None if args.direct_lean else native_turbo_lean_bin()
-        if no_fallback and turbo is None:
-            raise RuntimeError("TURBO_LEAN_NO_RAW_LAKE_FALLBACK=1 requires a native turbo-lean binary for LeanAV")
+        if (no_fallback or args.audit) and turbo is None:
+            raise RuntimeError("the selected build mode requires a native turbo-lean binary for LeanAV")
         if turbo is not None:
-            if LEAN_SYS.is_dir():
-                # The pinned sibling checkout keeps its own lean-toolchain. Build it with the
-                # toolchain this repo selected so turbo-lean sees fresh .olean files.
-                run(["elan", "run", "--install", (ROOT / "lean-toolchain").read_text().strip(),
-                     "lake", "build", "LeanSys"], cwd=LEAN_SYS, env=env)
-            # `turbo-lean --trust-domain untrusted` intentionally fails closed on out-of-workspace
-            # sibling path deps (`../lean-sys`, `dag.rs:7843`), external path-dep FFI allowlists
-            # (`host_effects.rs:327`), and non-Linux hosts without `bwrap` (macOS ephemeral VMs).
-            # Respect an explicit TURBO_LEAN_TRUST_DOMAIN override; otherwise default to `trusted`
-            # when building against the sibling `../lean-sys` checkout or on macOS (CI isolates PRs
-            # via ephemeral `$RUNNER_TEMP/turbo-lean-home` CAS copies, fork-PR ephemeral VMs, and
-            # read-only cache restores), and `untrusted` otherwise.
+            # CI sets the native FFI trust domain explicitly on isolated runners.
             trust_domain = env.get("TURBO_LEAN_TRUST_DOMAIN", "").strip()
             if not trust_domain:
                 trust_domain = "trusted" if (LEAN_SYS.is_dir() or platform.system() == "Darwin") else "untrusted"
+            audit_flags = ["--audit"] if args.audit else []
             run(
-                [turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c", "--trust-domain", trust_domain],
+                [turbo, "--json", "build", *audit_flags, "LeanAV:c", "+LeanAV.Main:c", "--trust-domain", trust_domain],
                 cwd=ROOT,
                 env=env,
             )

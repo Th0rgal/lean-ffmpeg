@@ -624,6 +624,7 @@ LEAN_EXPORT lean_obj_res leansys_net_accept_poll(uint32_t lfd, uint32_t timeout_
 }
 void _ZN4lean18initialize_processEv(void) {}
 void _ZN4lean16finalize_processEv(void) {}
+void _ZN4lean24initialize_libuv_processEv(void) {}
 LEAN_EXPORT lean_obj_res lean_io_process_get_current_dir(void) {
     char buf[4096];
     if (getcwd(buf, sizeof(buf))) return lean_io_result_mk_ok(lean_mk_string(buf));
@@ -656,8 +657,8 @@ LEAN_EXPORT lean_obj_res lean_io_process_child_try_wait(b_lean_obj_arg s, b_lean
 LEAN_EXPORT lean_obj_res lean_io_process_child_kill(b_lean_obj_arg s, b_lean_obj_arg c) {
     (void)s; (void)c; return lean_io_result_mk_error(lean_decode_io_error(ENOSYS, NULL));
 }
-LEAN_EXPORT uint32_t lean_io_process_child_pid(b_lean_obj_arg s, lean_obj_arg c) {
-    (void)s; lean_dec_ref(c); return 0;
+LEAN_EXPORT uint32_t lean_io_process_child_pid(b_lean_obj_arg s, b_lean_obj_arg c) {
+    (void)s; (void)c; return 0;
 }
 LEAN_EXPORT lean_obj_res lean_io_process_child_take_stdin(b_lean_obj_arg s, lean_obj_arg c) {
     (void)s; lean_dec_ref(c); return lean_io_result_mk_error(lean_decode_io_error(ENOSYS, NULL));
@@ -672,5 +673,7 @@ int uv_spawn(void *loop, void *handle, const void *options) { (void)loop; (void)
  * though uv_spawn above replaces the spawn entrypoint. Provide a fail-closed
  * fork so that undefined-symbol scan stays empty and no child is created. */
 pid_t fork(void) { errno = ENOSYS; return -1; }
+/* Lean 4.37 links CaDiCaL file I/O, which references execv. */
+int execv(const char *path, char *const argv[]) { (void)path; (void)argv; errno = ENOSYS; return -1; }
 #endif /* LEANAV_ZERO_EXEC_STUB_ONLY */
 

@@ -5,7 +5,8 @@ open System (FilePath)
 package «lean-ffmpeg» where
   version := v!"0.2.0"
 
-require «lean-sys» from "../lean-sys"
+require «lean-sys» from git
+  "https://github.com/lfglabs-dev/lean-sys.git" @ "231f074206a781cd7fc08bd6dfcdb9d8626c0ce7"
 
 extern_lib libleanav_dsp pkg := do
   let simdOFile := pkg.buildDir / "c" / "leanav_simd_kernels.o"
@@ -14,35 +15,23 @@ extern_lib libleanav_dsp pkg := do
   let cDir := pkg.dir / "c"
   let incFlags : Array String := #["-I", leanIncludeDir.toString, "-I", cDir.toString]
   let cpuInfo : FilePath := "/proc/cpuinfo"
-  let (hasAvx2, hasAvx, hasPopcnt, hasF16c) : Bool × Bool × Bool × Bool ← if ← cpuInfo.pathExists then
-    let txt ← IO.FS.readFile cpuInfo
-    let hasFlag (f : String) : Bool := decide ((txt.splitOn f).length > 1)
-    pure (hasFlag "avx2", hasFlag " avx ", hasFlag "popcnt", hasFlag "f16c")
-  else
-    pure (false, false, false, false)
+  let txt ← if ← cpuInfo.pathExists then IO.FS.readFile cpuInfo else pure ""
+  let hasFlag (f : String) : Bool := decide ((txt.splitOn f).length > 1)
   let isArm64 := System.Platform.isOSX || System.Platform.target.startsWith "aarch64" || System.Platform.target.startsWith "arm64"
-  let mut optFlags : Array String := #["-O3", "-fPIC", "-Wno-deprecated-declarations"]
-  if !isArm64 then
-    if hasAvx2 then
-      optFlags := optFlags ++ #["-mavx2", "-mfma", "-mpopcnt", "-mf16c"]
-    else
-      optFlags := optFlags ++ #["-msse4.2"]
-      if hasAvx then optFlags := optFlags.push "-mavx"
-      if hasPopcnt then optFlags := optFlags.push "-mpopcnt"
-      if hasF16c then optFlags := optFlags.push "-mf16c"
+  let baseFlags := #["-O3", "-fPIC"]
+  let avx := if hasFlag " avx " then #["-mavx"] else #[]
+  let popcnt := if hasFlag "popcnt" then #["-mpopcnt"] else #[]
+  let f16c := if hasFlag "f16c" then #["-mf16c"] else #[]
+  let fallback := #["-msse4.2"] ++ avx ++ popcnt ++ f16c
+  let x86Flags := if hasFlag "avx2" then #["-mavx2", "-mfma", "-mpopcnt", "-mf16c"] else fallback
+  let archFlags : Array String := if isArm64 then #[] else x86Flags
+  let optFlags := baseFlags ++ #["-Wno-deprecated-declarations"] ++ archFlags
   let simdO ← buildO simdOFile simdSrcJob incFlags optFlags "cc"
   let lnirOFile := pkg.buildDir / "c" / "leanav_lnir_kernels.o"
   let llName := if isArm64 then "leanav_lnir_arm64.ll" else "leanav_lnir_x86_64.ll"
   let lnirSrcJob ← inputTextFile <| pkg.dir / "c" / llName
-  let mut lnirOptFlags : Array String := #["-O3", "-fPIC", "-Wno-override-module"]
-  if !isArm64 then
-    if hasAvx2 then
-      lnirOptFlags := lnirOptFlags ++ #["-mavx2", "-mfma", "-mpclmul", "-mpopcnt", "-mf16c"]
-    else
-      lnirOptFlags := lnirOptFlags ++ #["-msse4.2", "-mpclmul"]
-      if hasAvx then lnirOptFlags := lnirOptFlags.push "-mavx"
-      if hasPopcnt then lnirOptFlags := lnirOptFlags.push "-mpopcnt"
-      if hasF16c then lnirOptFlags := lnirOptFlags.push "-mf16c"
+  let carryless := if isArm64 then #[] else #["-mpclmul"]
+  let lnirOptFlags := baseFlags ++ #["-Wno-override-module"] ++ archFlags ++ carryless
   let bundledClang := (← getLeanSysroot) / "bin" / "clang"
   let clangBin ← if ← bundledClang.pathExists then pure bundledClang.toString else pure "clang"
   let lnirO ← buildO lnirOFile lnirSrcJob #[] lnirOptFlags clangBin

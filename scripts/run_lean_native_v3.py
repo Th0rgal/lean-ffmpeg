@@ -75,7 +75,7 @@ def main() -> int:
     env = dict(os.environ)
     env["LEAN_NATIVE_TELEMETRY"] = "off"
     env["SANDBOXED_TELEMETRY_MODE"] = "off"
-    lean_sys = ROOT.parent / "lean-sys" / ".lake" / "build" / "lib" / "lean"
+    lean_sys = ROOT / ".lake/packages/lean-sys" / ".lake" / "build" / "lib" / "lean"
     env["LEAN_PATH"] = os.pathsep.join([str(ROOT / ".lake" / "build" / "lib" / "lean"), str(lean_sys)])
 
     version = run([str(ln), "--version"], env).stdout.strip()

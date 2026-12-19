@@ -22,7 +22,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-export LEAN_PATH="${ROOT}/.lake/build/lib/lean:${ROOT}/../lean-sys/.lake/build/lib/lean"
+export LEAN_PATH="${ROOT}/.lake/build/lib/lean:${ROOT}/.lake/packages/lean-sys/.lake/build/lib/lean"
 
 MODE="${1:-regen}"
 

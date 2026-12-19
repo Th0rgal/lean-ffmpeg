@@ -1,6 +1,6 @@
 # turbo-lean policy configuration for Th0rgal/lean-ffmpeg
 # Admits lean-ffmpeg's audited C-ABI/LNIR kernel bindings (c/leanav_simd_kernels.c,
-# c/leanav_lnir_*.ll) and lean-sys's POSIX shim externs (../lean-sys/c/lean_sys_shim.c).
+# c/leanav_lnir_*.ll) and lean-sys's POSIX shim externs (.lake/packages/lean-sys/c/lean_sys_shim.c).
 
 [ffi]
 cache_sources = ["c/**"]
