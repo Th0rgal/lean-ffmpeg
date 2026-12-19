@@ -347,11 +347,6 @@ def main():
         if no_fallback and turbo is None:
             raise RuntimeError("TURBO_LEAN_NO_RAW_LAKE_FALLBACK=1 requires a native turbo-lean binary for LeanAV")
         if turbo is not None:
-            if LEAN_SYS.is_dir():
-                # The pinned sibling checkout keeps its own lean-toolchain. Build it with the
-                # toolchain this repo selected so turbo-lean sees fresh .olean files.
-                run(["elan", "run", "--install", (ROOT / "lean-toolchain").read_text().strip(),
-                     "lake", "build", "LeanSys"], cwd=LEAN_SYS, env=env)
             # `turbo-lean --trust-domain untrusted` intentionally fails closed on out-of-workspace
             # sibling path deps (`../lean-sys`, `dag.rs:7843`), external path-dep FFI allowlists
             # (`host_effects.rs:327`), and non-Linux hosts without `bwrap` (macOS ephemeral VMs).
@@ -362,6 +357,12 @@ def main():
             trust_domain = env.get("TURBO_LEAN_TRUST_DOMAIN", "").strip()
             if not trust_domain:
                 trust_domain = "trusted" if (LEAN_SYS.is_dir() or platform.system() == "Darwin") else "untrusted"
+            if LEAN_SYS.is_dir():
+                # Emit matching traces and sidecars for the frozen sibling dependency.
+                if (LEAN_SYS / "lean-toolchain").read_text().strip() != (ROOT / "lean-toolchain").read_text().strip():
+                    raise RuntimeError("lean-sys and lean-ffmpeg must use the same Lean release")
+                run([turbo, "--json", "build", "LeanSys:c", "--trust-domain", trust_domain],
+                    cwd=LEAN_SYS, env=env)
             run(
                 [turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c", "--trust-domain", trust_domain],
                 cwd=ROOT,
