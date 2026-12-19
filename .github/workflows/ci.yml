@@ -180,7 +180,7 @@ jobs:
             fi
             "$CCACHE_BIN" -z || true
           fi
-          python3 scripts/build_turbo.py --cache-scope "$RUNNER_TEMP/ffmpeg-modules" | tee "$RUNNER_TEMP/ffmpeg-build.log"
+          python3 scripts/build_turbo.py | tee "$RUNNER_TEMP/ffmpeg-build.log"
           if [ -n "$CCACHE_BIN" ]; then
             "$CCACHE_BIN" -s || true
           fi
@@ -195,10 +195,6 @@ jobs:
           # (2) ephemeral `$RUNNER_TEMP/lean-ffmpeg-cas` CAS on all non-default runs, and
           # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
           TURBO_LEAN_TRUST_DOMAIN: trusted
-      - &record-scope
-        name: Verify the portable cache actions from this build
-        run: |
-          python3 scripts/merge_cache_variants.py verify "$RUNNER_TEMP/ffmpeg-modules" "$GITHUB_REPOSITORY"
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'
@@ -262,6 +258,24 @@ jobs:
           test $? -ne 0
           .lake/build/bin/lffmpeg -i /dev/null -f null /tmp/rejected.mp4
           test $? -ne 0
+      - &record-scope
+        name: Export only the two targets built by the pinned verifier
+        uses: lfglabs-dev/turbo-lean/.github/actions/stage-cache-cones@d9b0b3ebfd43b552b82a791b0d7e3ecd1cc7a0f3
+        env:
+          TURBO_LEAN_EMIT_C: "1"
+          LEAN_PATH: ${{ github.workspace }}/.lake/build/lib/lean:${{ github.workspace }}/.lake/packages/lean-sys/.lake/build/lib/lean
+        with:
+          producer: ${{ steps.cache-client.outputs.binary }}
+          stage-dir: ${{ runner.temp }}/ffmpeg-modules
+          targets: |
+            LeanAV:c
+            +LeanAV.Main:c
+      - &verify-scope
+        name: Verify the portable cache actions from this build
+        run: |
+          stage="$RUNNER_TEMP/ffmpeg-modules"
+          mv "$stage/cache.tlpack" "$stage/lean-ffmpeg.tlpack"
+          python3 scripts/merge_cache_variants.py verify "$stage" "$GITHUB_REPOSITORY"
       - &checksum-variant
         name: Checksum verified portable modules
         if: success() && steps.cache-trust.outputs.trusted_cache_write == 'true' && github.repository == 'Th0rgal/lean-ffmpeg'
@@ -342,6 +356,9 @@ jobs:
       - name: Stage a regular Git executable outside the Homebrew checkout
         run: |
           # Turbo rejects Homebrew's symlink inside a mutable checkout.
+          # Use a real path for the file-backed cache template, avoiding /var → /private/var.
+          echo "TMPDIR=$(cd "$RUNNER_TEMP" && pwd -P)" >> "$GITHUB_ENV"
+          echo "RUST_BACKTRACE=1" >> "$GITHUB_ENV"
           git_dir=$(mktemp -d "$RUNNER_TEMP/ffmpeg-git-XXXXXX")
           cp -L "$(brew --prefix)/bin/git" "$git_dir/git"
           "$git_dir/git" --version
@@ -399,7 +416,6 @@ jobs:
           # (2) ephemeral `$RUNNER_TEMP/lean-ffmpeg-cas` CAS on all non-default runs, and
           # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
           TURBO_LEAN_TRUST_DOMAIN: trusted
-      - *record-scope
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
           python3 - <<'PY'
@@ -454,6 +470,8 @@ jobs:
           echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
       - name: Differential oracle suite
         run: python3 scripts/run_differential_parallel.py
+      - *record-scope
+      - *verify-scope
       - *checksum-variant
       - *upload-variant
       - name: Prune turbo-lean CAS before cache save
