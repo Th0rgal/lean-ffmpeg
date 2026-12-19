@@ -180,7 +180,7 @@ jobs:
             fi
             "$CCACHE_BIN" -z || true
           fi
-          python3 scripts/build_turbo.py | tee "$RUNNER_TEMP/ffmpeg-build.log"
+          python3 scripts/build_turbo.py --cache-scope "$RUNNER_TEMP/ffmpeg-modules" | tee "$RUNNER_TEMP/ffmpeg-build.log"
           if [ -n "$CCACHE_BIN" ]; then
             "$CCACHE_BIN" -s || true
           fi
@@ -196,15 +196,8 @@ jobs:
           # (3) read-only cache restores with post-test cache saves gated to default-branch pushes.
           TURBO_LEAN_TRUST_DOMAIN: trusted
       - &record-scope
-        name: Record this compiler platform’s portable cache actions
-        env:
-          TURBO_LEAN_EMIT_C: "1"
-          LEAN_PATH: ${{ github.workspace }}/.lake/build/lib/lean:${{ github.workspace }}/.lake/packages/lean-sys/.lake/build/lib/lean
+        name: Verify the portable cache actions from this build
         run: |
-          mkdir -p "$RUNNER_TEMP/ffmpeg-modules"
-          # Same binary as the build (pinned TURBO_LEAN_REF), so the scope lists the build's keys.
-          turbo-lean --no-daemon --json cache scope --repo Th0rgal/lean-ffmpeg --project-dir . \
-            --out "$RUNNER_TEMP/ffmpeg-modules/scope.json" --pack-out "$RUNNER_TEMP/ffmpeg-modules/lean-ffmpeg.tlpack"
           python3 scripts/merge_cache_variants.py verify "$RUNNER_TEMP/ffmpeg-modules" "$GITHUB_REPOSITORY"
       - name: Zero-Trust Spec Audit across all LeanAV modules (turbo-lean)
         run: |
@@ -307,7 +300,6 @@ jobs:
     runs-on: macos-15
     env:
       TURBO_LEAN_REF: d9b0b3ebfd43b552b82a791b0d7e3ecd1cc7a0f3
-      TURBO_LEAN_GIT: /opt/homebrew/bin/git
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -347,6 +339,13 @@ jobs:
         run: |
           lake update
           cmp lean-toolchain .lake/packages/lean-sys/lean-toolchain
+      - name: Stage a regular Git executable outside the Homebrew checkout
+        run: |
+          # Turbo rejects Homebrew's symlink inside a mutable checkout.
+          git_dir=$(mktemp -d "$RUNNER_TEMP/ffmpeg-git-XXXXXX")
+          cp -L "$(brew --prefix)/bin/git" "$git_dir/git"
+          "$git_dir/git" --version
+          echo "TURBO_LEAN_GIT=$git_dir/git" >> "$GITHUB_ENV"
       - name: Install ccache (no ffmpeg yet)
         run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ccache
       - name: Restore compiled C object cache (ccache)

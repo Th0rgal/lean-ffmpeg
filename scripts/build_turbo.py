@@ -326,9 +326,12 @@ def build_lean_modules_direct(packages, prefix, jobs, env):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
+    parser.add_argument("--cache-scope", type=Path, help="Stage portable actions using the exact build environment")
     parser.add_argument("--skip-lean", action="store_true")
     parser.add_argument("--direct-lean", action="store_true")
     args = parser.parse_args()
+    if args.cache_scope and (args.direct_lean or args.skip_lean):
+        parser.error("--cache-scope requires a Turbo build")
     jobs = max(1, args.jobs)
     prefix = toolchain_prefix()
     build_externals(prefix)
@@ -344,7 +347,7 @@ def main():
         env["TURBO_LEAN_EMIT_C"] = "1"
         no_fallback = env.get("TURBO_LEAN_NO_RAW_LAKE_FALLBACK", "").strip().lower() in {"1", "true", "yes"}
         turbo = None if args.direct_lean else native_turbo_lean_bin()
-        if no_fallback and turbo is None:
+        if (no_fallback or args.cache_scope) and turbo is None:
             raise RuntimeError("TURBO_LEAN_NO_RAW_LAKE_FALLBACK=1 requires a native turbo-lean binary for LeanAV")
         if turbo is not None:
             # CI sets the native FFI trust domain explicitly on isolated runners.
@@ -356,6 +359,13 @@ def main():
                 cwd=ROOT,
                 env=env,
             )
+            if args.cache_scope:
+                stage = args.cache_scope.resolve()
+                stage.mkdir(parents=True, exist_ok=True)
+                run([turbo, "--no-daemon", "--json", "cache", "scope",
+                     "--repo", "Th0rgal/lean-ffmpeg", "--project-dir", ".",
+                     "--out", str(stage / "scope.json"),
+                     "--pack-out", str(stage / "lean-ffmpeg.tlpack")], cwd=ROOT, env=env)
         else:
             if LEAN_SYS.is_dir():
                 build_lean_modules_direct([(LEAN_SYS, "lean-sys", "LeanSys.lean", "LeanSys")], prefix, jobs, env)
