@@ -23,6 +23,7 @@ LINUX = sys.platform.startswith("linux")
 
 SPAWN = {
     "".join(("fo", "rk")),
+    "".join(("exec", "v")),
     "".join(("exec", "vp")),
     "".join(("exec", "ve")),
     "".join(("posix_", "spawn")),
@@ -102,7 +103,7 @@ class ZeroDelegationCert(unittest.TestCase):
             'extern lean_obj_res lean_io_process_child_wait(b_lean_obj_arg, b_lean_obj_arg);\n'
             'extern lean_obj_res lean_io_process_child_try_wait(b_lean_obj_arg, b_lean_obj_arg);\n'
             'extern lean_obj_res lean_io_process_child_kill(b_lean_obj_arg, b_lean_obj_arg);\n'
-            'extern uint32_t lean_io_process_child_pid(b_lean_obj_arg, lean_obj_arg);\n'
+            'extern uint32_t lean_io_process_child_pid(b_lean_obj_arg, b_lean_obj_arg);\n'
             'extern lean_obj_res lean_io_process_child_take_stdin(b_lean_obj_arg, lean_obj_arg);\n'
         )
         result = subprocess.run(
@@ -122,8 +123,10 @@ class ZeroDelegationCert(unittest.TestCase):
             td = Path(td_str)
             probe_lean = td / "StubOwnershipProbe.lean"
             probe_c = td / "StubOwnershipProbe.c"
+            # Raw POSIX externs are private. Compile the wrappers in their defining module.
+            posix = (ROOT.parent / "lean-sys/LeanSys/Posix.lean").read_text()
             probe_lean.write_text(
-                "import LeanSys.Posix\n"
+                posix + "\n"
                 "def wGetPid : IO UInt32 := IO.Process.getPID\n"
                 "def wGetTid : IO UInt64 := IO.getTID\n"
                 "def wGetCwd : IO System.FilePath := IO.Process.getCurrentDir\n"
@@ -134,14 +137,14 @@ class ZeroDelegationCert(unittest.TestCase):
                 "def wKill (s : IO.Process.StdioConfig) (c : IO.Process.Child s) := c.kill\n"
                 "def wPid (s : IO.Process.StdioConfig) (c : IO.Process.Child s) := c.pid\n"
                 "def wTakeStdin (s : IO.Process.StdioConfig) (c : IO.Process.Child s) := c.takeStdin\n"
-                "def wLsOpen (p : String) (w e n : UInt8) : IO UInt64 := LeanSys.Posix.rawOpenFlock p w e n\n"
+                "def wLsOpen (p : String) (w e : UInt8) (n : UInt32) : IO UInt64 := LeanSys.Posix.rawOpenFlock p w e n\n"
                 "def wLsClone (s d : String) (r : UInt8) : IO UInt64 := LeanSys.Posix.rawFsCloneOrLink s d r\n"
                 "def wLsWrite (fd : UInt32) (ba : ByteArray) (o l : USize) (s : UInt8) : IO UInt64 := LeanSys.Posix.rawWriteAll fd ba o l s\n"
                 "def wLsPread (fd : UInt32) (o : UInt64) (m : USize) : IO ByteArray := LeanSys.Posix.rawPreadBa fd o m\n"
-                "def wLsSpawn (c : String) (a : Array String) : IO UInt64 := LeanSys.Posix.rawSpawnGroup c a\n"
+                "def wLsSpawn (c : String) (a : Array String) (ro rw : String) (f : UInt8) : IO UInt64 := LeanSys.Posix.rawSpawnGroup c a ro rw f\n"
                 "def wLsKillWait (p s : UInt32) (n : UInt8) : IO UInt64 := LeanSys.Posix.rawKillWaitGroup p s n\n"
                 "def wLsListen (h : String) (p : UInt16) (b : UInt32) : IO UInt64 := LeanSys.Posix.rawNetListen h p b\n"
-                "def wLsAccept (fd t : UInt32) : IO UInt64 := LeanSys.Posix.rawNetAcceptPoll fd t\n"
+                "def wLsAccept (fd t : UInt32) (p : UInt8) : IO UInt64 := LeanSys.Posix.rawNetAcceptPoll fd t p\n"
             )
             subprocess.run(
                 [lean, "-c", str(probe_c), str(probe_lean)],

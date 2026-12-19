@@ -18,7 +18,7 @@ with `PATH=/nonexistent`).
 
 ## Lean 4 kernel, compiler, and runtime
 
-Lean `v4.36.0` (`leanprover/lean4:v4.36.0`): kernel, elaborator, the stock `IR -> C` code generator
+Lean `v4.37.1` (`leanprover/lean4:v4.37.1`): kernel, elaborator, the stock `IR -> C` code generator
 that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `libleanrt`, `libuv`).
 
 - **Trusted:** the kernel checks the proofs; the code generator and runtime are trusted to execute the
@@ -38,7 +38,7 @@ that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `
 
 ## C-ABI bridge
 
-`c/leanav_simd_kernels.c`, 676 lines
+`c/leanav_simd_kernels.c`, 698 lines
 
 - **Does:** `lean_sarray_object` validation and allocation wrappers for the compiled LNIR kernels and
   outer shells (`leanav_c_exec_lnir_*_ba`), `pread`/`pwrite` window I/O, the FFI ABI version and
@@ -52,14 +52,13 @@ that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `
 
 ## `lean-sys` POSIX shim
 
-`../lean-sys/c/lean_sys_shim.c`, 63 lines, plus the `LeanSys` `@[extern]` surface (positional
-`pread`/`pwrite`, file descriptors, atomic `rename`).
+The standalone build uses the `LeanSys.Posix` declarations with the zero-exec implementations
+in `c/leanav_simd_kernels.c`. It omits the general-purpose LeanSys shim archive.
 
-- **Does:** thin POSIX I/O wrappers used by `LeanAV.IO` (`writeMediaFileAtomic`,
-  `writeMediaFileStreaming`) and `LeanAV.Main` (`writeMediaFileAtomicNoSync`).
-- **Trusted:** the wrappers forward arguments and errors unchanged. The shim also defines
-  `leansys_spawn_group` (`fork` + `execve`); `lffmpeg` does not reach it, and the zero-exec stub
-  object is linked first so the spawning archive member is never extracted.
+- **Does** file I/O for `LeanAV.IO` and `LeanAV.Main`, including positional reads, file descriptor
+  management and atomic rename.
+- **Trusted** to honor the LeanSys calling convention and return errors for unsupported operations.
+  The process stubs reject spawning, including the `execv` reference from CaDiCaL in Lean 4.37.
 - **Checked by:** `tests/test_zero_delegation_cert.py` (`nm` finds no spawn symbol; `strace` sees one
   `execve`, the binary's own).
 

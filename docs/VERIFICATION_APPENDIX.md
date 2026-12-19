@@ -1,6 +1,6 @@
 # Verification appendix
 
-Measured on `feat/lean-native-showcase` (2026-12-16) under Lean `v4.36.0`; the CI audit pins `turbo-lean@dc1656dc948f1d7bfc25d165575ae3819a2e8b97` (`audit-spec` v2.1). The previous P1.0 measurement (`campaign/p1-0-unified-pipeline-20261106`) was 23,247 declarations and 812/812 specs.
+Measured on Linux with Lean `v4.37.1` (2026-12-18) from `388e8b2` and sibling `lean-sys` at `e0eabee`, both pinned locally to the same toolchain. The CI audit pins `turbo-lean@dc1656dc948f1d7bfc25d165575ae3819a2e8b97` (`audit-spec` v2.1). The previous P1.0 measurement (`campaign/p1-0-unified-pipeline-20261106`) was 23,247 declarations and 812/812 specs.
 
 The pre-bump measurement on the same campaign under Lean `v4.35.0` was 23,201 declarations.
 
@@ -9,10 +9,10 @@ The pre-bump measurement on the same campaign under Lean `v4.35.0` was 23,201 de
 `LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean`:
 
 ```
-Verified 23329 LeanAV declarations (0 sorryAx, 0 custom axioms).
+Verified 23427 LeanAV declarations (0 sorryAx, 0 custom axioms).
 ```
 
-39 `LeanAV/*.lean` modules, 87,477 lines. Axiom allowlist: `{propext, Quot.sound, Classical.choice}`.
+39 `LeanAV/*.lean` modules, 87,555 lines. Axiom allowlist: `{propext, Quot.sound, Classical.choice}`.
 
 ## Tight specifications
 
@@ -52,7 +52,7 @@ The other 12 modules (`AacLc`, `Av1Main`, `Ffv1`, `Ffv1Container`, `Ffv1Pipeline
 
 ## LNIR
 
-46 `LNIR_WIRE_V1` kernels (`37 VerifiedKernelProof`, `8 TranslationValidated`, `1 Tested`) plus 14 unproved LLVM 18 outer shells. `c/leanav_simd_kernels.c` is 672 lines of FFI and OS glue (window I/O, ABI, cancellation, `lean_sarray_object` wrappers) and does not spawn a process.
+46 `LNIR_WIRE_V1` kernels (`37 VerifiedKernelProof`, `8 TranslationValidated`, `1 Tested`) plus 14 unproved LLVM 18 outer shells. `c/leanav_simd_kernels.c` is 698 lines of FFI and OS glue (window I/O, ABI, cancellation, `lean_sarray_object` wrappers) and does not spawn a process.
 
 ## Historical FATE record
 

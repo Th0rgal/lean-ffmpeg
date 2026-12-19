@@ -43,12 +43,15 @@ jobs:
             echo "trusted_cache_write=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Checkout lean-sys dependency
-        run: git clone https://github.com/Th0rgal/lean-sys.git ../lean-sys && git -C ../lean-sys checkout 077775ba387f1eeb2976cb8763b4633b8d5ce313
+        run: |
+          git clone https://github.com/lfglabs-dev/lean-sys.git ../lean-sys
+          git -C ../lean-sys checkout --detach 549c0c611045a6c40126f69f6ddcdf8b4224186a
+          cmp lean-toolchain ../lean-sys/lean-toolchain
       - name: Install Lean
         run: |
           export ELAN_HOME="$HOME/.elan"
           echo "ELAN_HOME=$HOME/.elan" >> "$GITHUB_ENV"
-          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain "$(cat lean-toolchain)"
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Install clang, ccache, and strace (no libav, no ffmpeg yet)
@@ -87,7 +90,7 @@ jobs:
           echo "TURBO_LEAN_HOME=$cache" >> "$GITHUB_ENV"
       - name: Install the CAS transport and pinned turbo-lean CLI
         id: cache-client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
       - name: Expose pinned turbo-lean CLI on PATH
         env:
           CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
@@ -246,7 +249,7 @@ jobs:
         run: |
           out="$(LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean 2>&1)"
           echo "$out"
-          echo "$out" | grep -Fq "Verified 23329 LeanAV declarations (0 sorryAx, 0 custom axioms)."
+          echo "$out" | grep -Fq "Verified 23427 LeanAV declarations (0 sorryAx, 0 custom axioms)."
       - name: Zero-FFmpeg Standalone Suite
         run: |
           ! command -v ffmpeg
@@ -338,21 +341,15 @@ jobs:
             echo "trusted_cache_write=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Checkout lean-sys dependency
-        run: git clone https://github.com/Th0rgal/lean-sys.git ../lean-sys && git -C ../lean-sys checkout 077775ba387f1eeb2976cb8763b4633b8d5ce313
-      - name: Patch lean-sys macOS SOCK_CLOEXEC portability
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('../lean-sys/c/lean_sys_shim.c')
-          s = p.read_text()
-          s = s.replace('socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0)', 'socket(AF_INET, SOCK_STREAM, 0)')
-          p.write_text(s)
-          PY
+          git clone https://github.com/lfglabs-dev/lean-sys.git ../lean-sys
+          git -C ../lean-sys checkout --detach 549c0c611045a6c40126f69f6ddcdf8b4224186a
+          cmp lean-toolchain ../lean-sys/lean-toolchain
       - name: Install Lean
         run: |
           export ELAN_HOME="$HOME/.elan"
           echo "ELAN_HOME=$HOME/.elan" >> "$GITHUB_ENV"
-          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain "$(cat lean-toolchain)"
           "$HOME/.elan/bin/lean" --version
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Install ccache (no ffmpeg yet)
@@ -387,7 +384,7 @@ jobs:
           echo "TURBO_LEAN_HOME=$cache" >> "$GITHUB_ENV"
       - name: Install the CAS transport and pinned turbo-lean CLI
         id: cache-client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
       - name: Expose pinned turbo-lean CLI on PATH
         env:
           CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
@@ -449,7 +446,7 @@ jobs:
         run: |
           out="$(LEAN_PATH='.lake/build/lib/lean:../lean-sys/.lake/build/lib/lean' lean scripts/check_axioms.lean 2>&1)"
           echo "$out"
-          echo "$out" | grep -Fq "Verified 23329 LeanAV declarations (0 sorryAx, 0 custom axioms)."
+          echo "$out" | grep -Fq "Verified 23427 LeanAV declarations (0 sorryAx, 0 custom axioms)."
       - name: Zero-FFmpeg Standalone Suite
         run: |
           python3 - <<'PY'
@@ -502,7 +499,7 @@ jobs:
           persist-credentials: false
       - name: Install the CAS transport
         id: cache-client
-        uses: Th0rgal/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
       - uses: actions/download-artifact@v4
         with:
           pattern: lean-ffmpeg-modules-*

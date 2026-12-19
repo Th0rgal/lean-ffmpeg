@@ -78,12 +78,6 @@ def build_externals(prefix):
     compile_object("cc", ROOT / "c" / "leanav_simd_kernels.c",
                    BUILD / "c" / "leanav_zero_exec_stub.o",
                    include + ["-DLEANAV_ZERO_EXEC_STUB_ONLY", "-O3", "-fPIC"])
-    shim = LEAN_SYS / "c" / "lean_sys_shim.c"
-    if shim.is_file():
-        compile_object("cc", shim, LEAN_SYS_BUILD / "c" / "lean_sys_shim.o",
-                       ["-I", str(prefix / "include"), "-O3", "-fPIC"])
-        archive(LEAN_SYS_BUILD / "lib" / "liblean_sys_shim.a",
-                [LEAN_SYS_BUILD / "c" / "lean_sys_shim.o"])
 
 
 def module_objects(base, exclude=()):
@@ -155,10 +149,9 @@ def unlink_outputs(*paths):
 
 def link_executable():
     objects = module_objects(ROOT) + module_objects(LEAN_SYS, {"Core.c.o.export"})
+    # Use only the zero-exec shim. Discard unused LeanSys sections that reference
+    # unrelated POSIX services instead of pulling in the spawning archive member.
     objects.insert(0, BUILD / "c" / "leanav_zero_exec_stub.o")
-    shim = LEAN_SYS_BUILD / "lib" / "liblean_sys_shim.a"
-    if shim.is_file():
-        objects.append(shim)
     objects.append(BUILD / "lib" / "libleanav_dsp.a")
     output = BUILD / "bin" / "lffmpeg"
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -166,7 +159,7 @@ def link_executable():
     if platform.system() == "Darwin":
         args.append("-Wl,-dead_strip")
     else:
-        args.append("-lpthread")
+        args.extend(["-Wl,--gc-sections", "-lpthread"])
     response = BUILD / "bin" / "lffmpeg.rsp"
     response.write_text("".join(f"{arg}\n" for arg in args[2:]))
     run(args)
