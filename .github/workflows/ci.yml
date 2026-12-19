@@ -17,7 +17,7 @@ jobs:
   linux:
     runs-on: ${{ vars.LEAN_FFMPEG_LEAN_RUNNERS == 'true' && github.repository == 'Th0rgal/lean-ffmpeg' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name == 'push' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && 'lean-auto-max8c-max16g-ubuntu-2604' || 'ubuntu-24.04' }}
     env:
-      TURBO_LEAN_REF: 53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+      TURBO_LEAN_REF: d9b0b3ebfd43b552b82a791b0d7e3ecd1cc7a0f3
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
       TURBO_LEAN_MODULE_TIMEOUT_SECS: "3600"
@@ -45,7 +45,7 @@ jobs:
       - name: Checkout lean-sys dependency
         run: |
           git clone https://github.com/lfglabs-dev/lean-sys.git ../lean-sys
-          git -C ../lean-sys checkout --detach 549c0c611045a6c40126f69f6ddcdf8b4224186a
+          git -C ../lean-sys checkout --detach 69a985cf4714035cf99f0991390ac3e9e637b548
           cmp lean-toolchain ../lean-sys/lean-toolchain
       - name: Install Lean
         run: |
@@ -90,7 +90,7 @@ jobs:
           echo "TURBO_LEAN_HOME=$cache" >> "$GITHUB_ENV"
       - name: Install the CAS transport and pinned turbo-lean CLI
         id: cache-client
-        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@d9b0b3ebfd43b552b82a791b0d7e3ecd1cc7a0f3
       - name: Expose pinned turbo-lean CLI on PATH
         env:
           CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
@@ -310,7 +310,7 @@ jobs:
   macos:
     runs-on: macos-15
     env:
-      TURBO_LEAN_REF: 53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+      TURBO_LEAN_REF: d9b0b3ebfd43b552b82a791b0d7e3ecd1cc7a0f3
       TURBO_LEAN_GIT: /opt/homebrew/bin/git
       TURBO_LEAN_NO_DAEMON: "1"
       TURBO_LEAN_TELEMETRY: "off"
@@ -343,7 +343,7 @@ jobs:
       - name: Checkout lean-sys dependency
         run: |
           git clone https://github.com/lfglabs-dev/lean-sys.git ../lean-sys
-          git -C ../lean-sys checkout --detach 549c0c611045a6c40126f69f6ddcdf8b4224186a
+          git -C ../lean-sys checkout --detach 69a985cf4714035cf99f0991390ac3e9e637b548
           cmp lean-toolchain ../lean-sys/lean-toolchain
       - name: Install Lean
         run: |
@@ -384,7 +384,7 @@ jobs:
           echo "TURBO_LEAN_HOME=$cache" >> "$GITHUB_ENV"
       - name: Install the CAS transport and pinned turbo-lean CLI
         id: cache-client
-        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@d9b0b3ebfd43b552b82a791b0d7e3ecd1cc7a0f3
       - name: Expose pinned turbo-lean CLI on PATH
         env:
           CACHE_CLIENT: ${{ steps.cache-client.outputs.binary }}
@@ -499,7 +499,7 @@ jobs:
           persist-credentials: false
       - name: Install the CAS transport
         id: cache-client
-        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@53f2fe6c02dec01967ae6cea390f8bb5d0548c38
+        uses: lfglabs-dev/turbo-lean/.github/actions/install-cache-client@d9b0b3ebfd43b552b82a791b0d7e3ecd1cc7a0f3
       - uses: actions/download-artifact@v4
         with:
           pattern: lean-ffmpeg-modules-*
