@@ -6,7 +6,7 @@ package «lean-ffmpeg» where
   version := v!"0.2.0"
 
 require «lean-sys» from git
-  "https://github.com/lfglabs-dev/lean-sys.git" @ "077775ba387f1eeb2976cb8763b4633b8d5ce313"
+  "https://github.com/lfglabs-dev/lean-sys.git" @ "231f074206a781cd7fc08bd6dfcdb9d8626c0ce7"
 
 extern_lib libleanav_dsp pkg := do
   let simdOFile := pkg.buildDir / "c" / "leanav_simd_kernels.o"

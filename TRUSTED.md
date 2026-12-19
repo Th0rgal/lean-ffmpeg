@@ -52,7 +52,7 @@ that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `
 
 ## `lean-sys` POSIX shim
 
-The standalone build pins the eight audited `LeanSys.Posix` declarations at LeanSys revision `077775ba` with the zero-exec implementations
+The standalone build pins the eight audited `LeanSys.Posix` declarations from `077775ba` with the Darwin close-on-exec backport at `231f0742` with the zero-exec implementations
 in `c/leanav_simd_kernels.c`. It omits the general-purpose LeanSys shim archive.
 
 - **Does** file I/O for `LeanAV.IO` and `LeanAV.Main`, including positional reads, file descriptor
