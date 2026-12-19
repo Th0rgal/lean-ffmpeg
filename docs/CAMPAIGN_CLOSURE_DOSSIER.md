@@ -55,7 +55,7 @@ shadowed). HEVC Main 8-bit 4:2:0 (`hevc-probe`, `hevc-decode-raw`,
 execute in-process; every unsupported codec/profile/container/protocol fails
 closed (`BackendTier.unsupported`, `delegatedContainer := false`,
 `fallbackAllowed := false`) with zero partial output. `c/leanav_simd_kernels.c`
-is `698` lines of FFI/OS glue and non-spawning runtime stubs (`lean -c`
+is `679` lines of FFI/OS glue and non-spawning runtime stubs (`lean -c`
 ownership-verified in `tests/test_zero_delegation_cert.py`, `nm -u` spawn-free,
 and Linux `strace -f -e trace=execve` `execve == 1` across the standalone
 matrix), with direct C-interposition differential verification of all three

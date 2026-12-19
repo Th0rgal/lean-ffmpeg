@@ -52,7 +52,7 @@ The other 12 modules (`AacLc`, `Av1Main`, `Ffv1`, `Ffv1Container`, `Ffv1Pipeline
 
 ## LNIR
 
-46 `LNIR_WIRE_V1` kernels (`37 VerifiedKernelProof`, `8 TranslationValidated`, `1 Tested`) plus 14 unproved LLVM 18 outer shells. `c/leanav_simd_kernels.c` is 698 lines of FFI and OS glue (window I/O, ABI, cancellation, `lean_sarray_object` wrappers) and does not spawn a process.
+46 `LNIR_WIRE_V1` kernels (`37 VerifiedKernelProof`, `8 TranslationValidated`, `1 Tested`) plus 14 unproved LLVM 18 outer shells. `c/leanav_simd_kernels.c` is 679 lines of FFI and OS glue (window I/O, ABI, cancellation, `lean_sarray_object` wrappers) and does not spawn a process.
 
 ## Historical FATE record
 

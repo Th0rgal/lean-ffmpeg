@@ -38,7 +38,7 @@ that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `
 
 ## C-ABI bridge
 
-`c/leanav_simd_kernels.c`, 698 lines
+`c/leanav_simd_kernels.c`, 679 lines
 
 - **Does:** `lean_sarray_object` validation and allocation wrappers for the compiled LNIR kernels and
   outer shells (`leanav_c_exec_lnir_*_ba`), `pread`/`pwrite` window I/O, the FFI ABI version and
@@ -52,7 +52,7 @@ that compiles every `LeanAV` module today, `leanc`, and the runtime (`lean.h`, `
 
 ## `lean-sys` POSIX shim
 
-The standalone build uses the `LeanSys.Posix` declarations with the zero-exec implementations
+The standalone build pins the eight audited `LeanSys.Posix` declarations at LeanSys revision `077775ba` with the zero-exec implementations
 in `c/leanav_simd_kernels.c`. It omits the general-purpose LeanSys shim archive.
 
 - **Does** file I/O for `LeanAV.IO` and `LeanAV.Main`, including positional reads, file descriptor

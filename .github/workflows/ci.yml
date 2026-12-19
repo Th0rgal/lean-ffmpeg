@@ -52,7 +52,7 @@ jobs:
       - name: Resolve the pinned LeanSys package
         run: |
           lake update
-          cmp lean-toolchain .lake/packages/lean-sys/lean-toolchain
+          test "$(git -C .lake/packages/lean-sys rev-parse HEAD)" = 077775ba387f1eeb2976cb8763b4633b8d5ce313
       - name: Install clang, ccache, and strace (no libav, no ffmpeg yet)
         run: |
           if ! command -v clang >/dev/null 2>&1 || ! command -v ccache >/dev/null 2>&1 || ! command -v strace >/dev/null 2>&1; then
@@ -352,7 +352,7 @@ jobs:
       - name: Resolve the pinned LeanSys package
         run: |
           lake update
-          cmp lean-toolchain .lake/packages/lean-sys/lean-toolchain
+          test "$(git -C .lake/packages/lean-sys rev-parse HEAD)" = 077775ba387f1eeb2976cb8763b4633b8d5ce313
       - name: Stage a regular Git executable outside the Homebrew checkout
         run: |
           # Turbo rejects Homebrew's symlink inside a mutable checkout.

@@ -26,7 +26,6 @@
 #include <signal.h>
 #include <arpa/inet.h>
 #include <sys/file.h>
-#include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <pthread.h>
@@ -559,34 +558,18 @@ static inline int64_t leanav_ls_fail_close(int fd) {
     errno = e;
     return -1;
 }
-LEAN_EXPORT lean_obj_res leansys_open_flock(b_lean_obj_arg path, uint8_t wr, uint8_t ex, uint32_t aux) {
-    struct stat st;
-    if (wr == 3) return leanav_ls_pack(close((int)aux));
-    if (wr == 7) return leanav_ls_pack(fstat((int)aux, &st) < 0 ? -1 : st.st_size);
-    if (wr >= 7) { errno = ENOSYS; return leanav_ls_pack(-1); }
-    int flags = O_CLOEXEC | (wr ? O_RDWR : O_RDONLY);
-    if (wr && wr != 5) flags |= O_CREAT;
-    if (wr == 2) flags |= O_APPEND;
-    if (wr == 4) flags |= O_TRUNC;
-    if (ex == 2) flags |= O_EXCL;
-    int fd = open(lean_string_cstr(path), flags, wr == 1 && aux == 444 ? 0444 : 0644);
-    return leanav_ls_pack(fd >= 0 && ex == 1 && flock(fd, LOCK_EX | (aux ? LOCK_NB : 0)) < 0 ? leanav_ls_fail_close(fd) : fd);
+LEAN_EXPORT lean_obj_res leansys_open_flock(b_lean_obj_arg path, uint8_t wr, uint8_t ex, uint8_t nb) {
+    if (wr == 3) return leanav_ls_pack(close((int)((uint32_t)ex | ((uint32_t)nb << 8))));
+    int fd = open(lean_string_cstr(path),
+                  O_CLOEXEC | (wr ? (O_CREAT | O_RDWR | (wr == 2 ? O_APPEND : 0) | (wr == 4 ? O_TRUNC : 0)) : O_RDONLY),
+                  0644);
+    return leanav_ls_pack(fd >= 0 && ex && flock(fd, LOCK_EX | (nb ? LOCK_NB : 0)) < 0 ? leanav_ls_fail_close(fd) : fd);
 }
-LEAN_EXPORT lean_obj_res leansys_fs_clone_or_link(b_lean_obj_arg src, b_lean_obj_arg dst, uint8_t op) {
+LEAN_EXPORT lean_obj_res leansys_fs_clone_or_link(b_lean_obj_arg src, b_lean_obj_arg dst, uint8_t is_ren) {
     const char *s = lean_string_cstr(src), *d = lean_string_cstr(dst);
-    struct stat st;
-    switch (op) {
-    case 0: unlink(d); return leanav_ls_pack(link(s, d));
-    case 1: return leanav_ls_pack(rename(s, d));
-    case 2: return leanav_ls_pack(chmod(s, 0444));
-    case 3: return leanav_ls_pack(stat(s, &st) < 0 ? -1 : st.st_size);
-    case 5: unlink(d); return leanav_ls_pack(LEANAV_LS_CLONE(s, d));
-    case 6: return leanav_ls_pack(unlink(s));
-    default: errno = ENOSYS; return leanav_ls_pack(-1);
-    }
+    return leanav_ls_pack(is_ren ? rename(s, d) : (unlink(d), LEANAV_LS_CLONE(s, d)));
 }
 LEAN_EXPORT lean_obj_res leansys_write_all(uint32_t fd, b_lean_obj_arg ba, size_t off, size_t len, uint8_t do_sync) {
-    if (do_sync > 1) { errno = ENOSYS; return leanav_ls_pack(-1); }
     size_t sz = lean_sarray_size(ba);
     if (off > sz || len > sz - off) { errno = EINVAL; return leanav_ls_pack(-1); }
     for (const uint8_t *p = lean_sarray_cptr(ba) + off, *end = p + len; p < end;) {
@@ -605,9 +588,7 @@ LEAN_EXPORT lean_obj_res leansys_pread_ba(uint32_t fd, uint64_t off, size_t max_
     if (n > 0) lean_sarray_set_size(ba, (size_t)n);
     return lean_io_result_mk_ok(ba);
 }
-LEAN_EXPORT lean_obj_res leansys_spawn_group(b_lean_obj_arg cmd, b_lean_obj_arg args,
-        b_lean_obj_arg ro, b_lean_obj_arg rw, uint8_t confine) {
-    (void)ro; (void)rw; (void)confine;
+LEAN_EXPORT lean_obj_res leansys_spawn_group(b_lean_obj_arg cmd, b_lean_obj_arg args) {
     (void)cmd; (void)args; errno = ENOSYS; return leanav_ls_pack(-1);
 }
 LEAN_EXPORT lean_obj_res leansys_kill_wait_group(uint32_t pid, uint32_t sig, uint8_t nohang) {
@@ -636,14 +617,14 @@ LEAN_EXPORT lean_obj_res leansys_net_listen(b_lean_obj_arg host, uint16_t port, 
     getsockname(fd, (struct sockaddr *)&a, &al);
     return leanav_ls_pack(backlog == 0 ? fd : (((int64_t)ntohs(a.sin_port) << 32) | (uint32_t)fd));
 }
-LEAN_EXPORT lean_obj_res leansys_net_accept_poll(uint32_t lfd, uint32_t timeout_ms, uint8_t poll_only) {
+LEAN_EXPORT lean_obj_res leansys_net_accept_poll(uint32_t lfd, uint32_t timeout_ms) {
     struct pollfd p = { .fd = (int)lfd, .events = POLLIN };
     int r = poll(&p, 1, (int)timeout_ms);
-    return leanav_ls_pack(r <= 0 ? (r == 0 ? (errno = EAGAIN, -1) : -1) : (poll_only ? (p.revents & POLLIN ? 1 : 0) : leanav_ls_accept((int)lfd)));
+    return leanav_ls_pack(r <= 0 ? (r == 0 ? (errno = EAGAIN, -1) : -1) : leanav_ls_accept((int)lfd));
 }
 void _ZN4lean18initialize_processEv(void) {}
-void _ZN4lean24initialize_libuv_processEv(void) {}
 void _ZN4lean16finalize_processEv(void) {}
+void _ZN4lean24initialize_libuv_processEv(void) {}
 LEAN_EXPORT lean_obj_res lean_io_process_get_current_dir(void) {
     char buf[4096];
     if (getcwd(buf, sizeof(buf))) return lean_io_result_mk_ok(lean_mk_string(buf));

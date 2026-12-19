@@ -82,7 +82,7 @@ flowchart LR
    - **Containers and filters:** MP4/MOV, MPEG-TS, MKV/WebM (stream copy and FFV1), Ogg, IVF, WAV, FLAC, ADTS, raw I420 and YUV4MPEG2 (`.y4m`), plus a typed `lavfi` DAG (`scale`, `tonemap`, `colorspace=bt709`, `crop`, `pad`, `eq`, `boxblur`, `overlay`, `hstack`, `vstack`, `amix`, `amerge`, `md5`/`framemd5`).
    - `rawvideo`/`.y4m` input with `-vf scale=W:H[,tonemap][,colorspace=bt709]` takes a direct packed-buffer route (no per-frame `VideoFrame` boxing) that is tested byte-identical to the general graph route.
 3. **LNIR kernels:** 46 pixel and DSP cores were lowered to LLVM 18 by the pinned October 2026 `lean-native-core`. Current [`lean-native`](https://github.com/Th0rgal/lean-native) v3 compiles the `LeanAV.NativeShowcase` hot cone offline (`--backend=hybrid`: 10 declarations proved and compiled, 4 signed `Int32` fallbacks; [receipt](docs/benchmarks/lean_native_v3_receipt.json)). The shipped binary still compiles its Lean modules with stock `lean -c`.
-4. **Trusted computing base:** Lean 4 `v4.37.1` kernel and runtime, the [`lean-sys`](https://github.com/lfglabs-dev/lean-sys) POSIX declarations, `c/leanav_simd_kernels.c` (698 lines of zero-spawn FFI and `pread`/`pwrite` glue), 14 deterministic strided `u8`/`u16le` LLVM outer shells, and `clang`/LLVM. No `ffmpeg` code is in the TCB. Details: [`TRUSTED.md`](TRUSTED.md).
+4. **Trusted computing base:** Lean 4 `v4.37.1` kernel and runtime, the [`lean-sys`](https://github.com/lfglabs-dev/lean-sys) POSIX declarations, `c/leanav_simd_kernels.c` (679 lines of zero-spawn FFI and `pread`/`pwrite` glue), 14 deterministic strided `u8`/`u16le` LLVM outer shells, and `clang`/LLVM. No `ffmpeg` code is in the TCB. Details: [`TRUSTED.md`](TRUSTED.md).
 
 ---
 
