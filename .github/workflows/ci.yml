@@ -180,7 +180,7 @@ jobs:
             fi
             "$CCACHE_BIN" -z || true
           fi
-          python3 scripts/build_turbo.py | tee "$RUNNER_TEMP/ffmpeg-build.log"
+          python3 scripts/build_turbo.py --audit | tee "$RUNNER_TEMP/ffmpeg-build.log"
           if [ -n "$CCACHE_BIN" ]; then
             "$CCACHE_BIN" -s || true
           fi

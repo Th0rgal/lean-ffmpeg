@@ -326,9 +326,12 @@ def build_lean_modules_direct(packages, prefix, jobs, env):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
+    parser.add_argument("--audit", action="store_true", help="Replay the kernel audit for exportable Turbo actions")
     parser.add_argument("--skip-lean", action="store_true")
     parser.add_argument("--direct-lean", action="store_true")
     args = parser.parse_args()
+    if args.audit and (args.direct_lean or args.skip_lean):
+        parser.error("--audit requires the Turbo build")
     jobs = max(1, args.jobs)
     prefix = toolchain_prefix()
     build_externals(prefix)
@@ -344,15 +347,16 @@ def main():
         env["TURBO_LEAN_EMIT_C"] = "1"
         no_fallback = env.get("TURBO_LEAN_NO_RAW_LAKE_FALLBACK", "").strip().lower() in {"1", "true", "yes"}
         turbo = None if args.direct_lean else native_turbo_lean_bin()
-        if no_fallback and turbo is None:
-            raise RuntimeError("TURBO_LEAN_NO_RAW_LAKE_FALLBACK=1 requires a native turbo-lean binary for LeanAV")
+        if (no_fallback or args.audit) and turbo is None:
+            raise RuntimeError("the selected build mode requires a native turbo-lean binary for LeanAV")
         if turbo is not None:
             # CI sets the native FFI trust domain explicitly on isolated runners.
             trust_domain = env.get("TURBO_LEAN_TRUST_DOMAIN", "").strip()
             if not trust_domain:
                 trust_domain = "trusted" if (LEAN_SYS.is_dir() or platform.system() == "Darwin") else "untrusted"
+            audit_flags = ["--audit"] if args.audit else []
             run(
-                [turbo, "--json", "build", "LeanAV:c", "+LeanAV.Main:c", "--trust-domain", trust_domain],
+                [turbo, "--json", "build", *audit_flags, "LeanAV:c", "+LeanAV.Main:c", "--trust-domain", trust_domain],
                 cwd=ROOT,
                 env=env,
             )
